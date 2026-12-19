@@ -1,0 +1,2648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#d4af37" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ROYAL CHESS 3D" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>ROYAL CHESS 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090a0d;
+      color: #f4efe6;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+    }
+
+    .font-royal {
+      font-family: 'Cinzel', serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-panel {
+      background: rgba(14, 15, 20, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #f3d26b 0%, #d4af37 50%, #9f7a1c 100%);
+      color: #14110b;
+      font-weight: 700;
+      border: 1px solid rgba(255, 232, 150, 0.5);
+      box-shadow: 0 4px 14px rgba(212, 175, 55, 0.28);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .gold-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ghost-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: #f4efe6;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .ghost-btn:hover {
+      background: rgba(212, 175, 55, 0.14);
+      border-color: rgba(212, 175, 55, 0.45);
+    }
+
+    .ghost-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ghost-btn:disabled,
+    .gold-btn:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD Bar -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand -->
+    <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 pointer-events-auto">
+      <span class="text-[#d4af37] text-lg leading-none">♔</span>
+      <span class="font-royal text-xs sm:text-sm tracking-wider text-[#f3d26b] hidden sm:inline">ROYAL CHESS 3D</span>
+    </div>
+
+    <!-- Turn & Status Indicator -->
+    <div id="turn-pill" class="glass-panel rounded-full px-3 sm:px-4 py-1.5 flex items-center gap-2 pointer-events-auto">
+      <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-[#f4efe6] shadow-[0_0_8px_#f4efe6]"></span>
+      <span id="turn-text" class="text-xs sm:text-sm font-semibold tracking-wide text-[#f4efe6]">White to Move</span>
+      <span id="check-badge" class="hidden text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-600/90 text-white tracking-wider">CHECK</span>
+      <span id="ai-badge" class="hidden text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/90 text-black tracking-wider animate-pulse">AI</span>
+    </div>
+
+    <!-- Quick Action Buttons -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-hint" title="Hint (Best Move)" class="ghost-btn rounded-xl p-2 sm:px-3 sm:py-2 text-xs font-medium flex items-center gap-1.5">
+        <span>💡</span>
+        <span class="hidden md:inline">Hint</span>
+      </button>
+      <button id="btn-sound-toggle" title="Toggle Sound" class="ghost-btn rounded-xl p-2 sm:px-3 sm:py-2 text-xs font-medium flex items-center gap-1.5">
+        <span id="sound-icon">🔊</span>
+        <span class="hidden md:inline">Audio</span>
+      </button>
+      <button id="btn-open-menu" class="gold-btn rounded-xl px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5">
+        <span>☰</span>
+        <span>Menu</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Chess Clocks Strip (shown when timed game is active) -->
+  <div id="clock-strip" class="hidden fixed top-14 left-2 sm:left-3 z-20 flex items-center gap-2 pointer-events-none">
+    <div id="clock-white-box" class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs font-mono border border-[#d4af37]/30">
+      <span class="text-[#f4efe6]">♔</span>
+      <span id="clock-white" class="font-bold text-sm text-[#f4efe6]">10:00</span>
+    </div>
+    <div id="clock-black-box" class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs font-mono border border-white/15">
+      <span class="text-amber-300">♚</span>
+      <span id="clock-black" class="font-bold text-sm text-amber-200">10:00</span>
+    </div>
+  </div>
+
+  <!-- Puzzle / Challenge Banner -->
+  <div id="challenge-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-xl px-4 py-2 text-center max-w-[90vw] sm:max-w-md pointer-events-auto">
+    <div class="text-xs font-bold text-[#f3d26b] uppercase tracking-wider" id="challenge-title">Puzzle</div>
+    <div class="text-[11px] sm:text-xs text-stone-200 mt-0.5" id="challenge-desc">Find the best move.</div>
+  </div>
+
+  <!-- Left / Desktop Move History Sidebar -->
+  <aside id="history-panel" class="hidden lg:flex flex-col fixed left-3 top-28 bottom-20 w-60 z-20 glass-panel rounded-2xl overflow-hidden">
+    <div class="px-3 py-2.5 border-b border-[#d4af37]/20 flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wider text-[#f3d26b]">Move History</span>
+      <span id="move-count-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-stone-200">0</span>
+    </div>
+    <div id="history-list" class="flex-1 overflow-y-auto p-2.5 space-y-1 text-xs font-mono">
+      <div class="text-stone-400 text-center py-6 italic">No moves yet</div>
+    </div>
+    <!-- Captured Summary -->
+    <div class="px-3 py-2 border-t border-white/10 text-[11px] space-y-1 bg-black/20">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-stone-400">White:</span>
+        <span id="captured-by-white" class="text-[#f4efe6] truncate">—</span>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-stone-400">Black:</span>
+        <span id="captured-by-black" class="text-amber-300 truncate">—</span>
+      </div>
+    </div>
+    <!-- Game Actions -->
+    <div class="p-2.5 border-t border-[#d4af37]/20 grid grid-cols-2 gap-1.5 text-xs">
+      <button id="btn-flip-board" class="ghost-btn rounded-lg py-2 px-2 flex items-center justify-center gap-1">⇄ Flip</button>
+      <button id="btn-offer-draw" class="ghost-btn rounded-lg py-2 px-2 flex items-center justify-center gap-1">½ Draw</button>
+      <button id="btn-claim-draw" class="hidden ghost-btn rounded-lg py-2 px-2 flex items-center justify-center gap-1 text-amber-300 border-amber-400/40 col-span-2">★ Claim Draw (3-Fold / 50-Move)</button>
+      <button id="btn-resign" class="ghost-btn rounded-lg py-2 px-2 flex items-center justify-center gap-1 text-rose-300 border-rose-500/30">🏳 Resign</button>
+      <button id="btn-new-game-quick" class="gold-btn rounded-lg py-2 px-2 flex items-center justify-center gap-1">+ New</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Control Dock -->
+  <nav class="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-2 py-1.5 flex items-center gap-1 sm:gap-2 max-w-[96vw]">
+    <button id="btn-undo" title="Undo" class="ghost-btn rounded-xl px-2.5 sm:px-3.5 py-2 text-xs font-medium flex items-center gap-1">
+      <span>↶</span><span class="hidden sm:inline">Undo</span>
+    </button>
+    <button id="btn-redo" title="Redo" class="ghost-btn rounded-xl px-2.5 sm:px-3.5 py-2 text-xs font-medium flex items-center gap-1">
+      <span>↷</span><span class="hidden sm:inline">Redo</span>
+    </button>
+    <div class="w-px h-6 bg-white/15 mx-0.5"></div>
+    <button id="btn-cam-white" title="White View" class="ghost-btn rounded-xl px-2.5 py-2 text-xs">W</button>
+    <button id="btn-cam-black" title="Black View" class="ghost-btn rounded-xl px-2.5 py-2 text-xs">B</button>
+    <button id="btn-cam-top" title="Top View" class="ghost-btn rounded-xl px-2.5 py-2 text-xs">Top</button>
+    <button id="btn-cam-lock" title="Lock Camera" class="ghost-btn rounded-xl px-2.5 py-2 text-xs flex items-center gap-1">
+      <span id="cam-lock-icon">🔓</span>
+    </button>
+    <button id="btn-cam-reset" title="Reset Camera" class="ghost-btn rounded-xl px-2.5 py-2 text-xs">⟳</button>
+  </nav>
+
+  <!-- Main Menu Modal -->
+  <div id="menu-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-[#d4af37]/35">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-[#d4af37]/20 flex items-center justify-between bg-gradient-to-r from-[#d4af37]/10 to-transparent">
+        <div>
+          <h2 class="font-royal text-lg sm:text-xl text-[#f3d26b] tracking-wider">ROYAL CHESS 3D</h2>
+          <p class="text-[11px] text-stone-300">Modern Classical 3D Chess Experience</p>
+        </div>
+        <button id="btn-close-menu" class="ghost-btn rounded-xl w-9 h-9 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Quick Continue & PWA Install -->
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-continue-game" class="ghost-btn flex-1 rounded-2xl py-3 px-4 text-xs sm:text-sm font-semibold border-[#d4af37]/40 text-[#f3d26b]">
+            ▶ Continue Saved Game
+          </button>
+          <button id="btn-open-puzzle" class="ghost-btn rounded-2xl py-3 px-4 text-xs sm:text-sm font-semibold">
+            🧩 Puzzles
+          </button>
+          <button id="btn-install-pwa" class="gold-btn rounded-2xl py-3 px-4 text-xs sm:text-sm font-bold">
+            ⬇ Install PWA
+          </button>
+        </div>
+
+        <!-- Mode & Difficulty -->
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#f3d26b] mb-2">Game Mode</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-mode="ai" class="mode-option rounded-xl py-2.5 px-2 border border-[#d4af37] bg-[#d4af37]/15 text-xs font-semibold text-[#f3d26b]">vs AI</button>
+              <button data-mode="pvp" class="mode-option rounded-xl py-2.5 px-2 border border-white/15 bg-white/5 text-xs font-medium">Local PvP</button>
+              <button data-mode="practice" class="mode-option rounded-xl py-2.5 px-2 border border-white/15 bg-white/5 text-xs font-medium">Practice</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-[#f3d26b] mb-2">AI Difficulty</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-diff="easy" class="diff-option rounded-xl py-2 border border-white/15 bg-white/5 text-xs font-medium">Easy</button>
+                <button data-diff="medium" class="diff-option rounded-xl py-2 border border-[#d4af37] bg-[#d4af37]/15 text-xs font-semibold text-[#f3d26b]">Medium</button>
+                <button data-diff="hard" class="diff-option rounded-xl py-2 border border-white/15 bg-white/5 text-xs font-medium">Hard</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-[#f3d26b] mb-2">Play As</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-side="w" class="side-option rounded-xl py-2 border border-[#d4af37] bg-[#d4af37]/15 text-xs font-semibold text-[#f3d26b]">♔ White</button>
+                <button data-side="b" class="side-option rounded-xl py-2 border border-white/15 bg-white/5 text-xs font-medium">♚ Black</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap gap-2.5 justify-end">
+            <button id="btn-start-new-match" class="gold-btn rounded-2xl px-6 py-3 text-sm font-bold w-full sm:w-auto">
+              Start New Match
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-white/10">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#f3d26b] mb-2">Time Control (Chess Clock)</label>
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+              <button data-time="unlimited" class="time-option rounded-xl py-2 px-2 border border-[#d4af37] bg-[#d4af37]/15 text-[11px] font-semibold text-[#f3d26b]">Unlimited</button>
+              <button data-time="bullet" class="time-option rounded-xl py-2 px-2 border border-white/15 bg-white/5 text-[11px] font-medium">Bullet 1+0</button>
+              <button data-time="blitz" class="time-option rounded-xl py-2 px-2 border border-white/15 bg-white/5 text-[11px] font-medium">Blitz 3+2</button>
+              <button data-time="rapid" class="time-option rounded-xl py-2 px-2 border border-white/15 bg-white/5 text-[11px] font-medium">Rapid 10+5</button>
+              <button data-time="classical" class="time-option rounded-xl py-2 px-2 border border-white/15 bg-white/5 text-[11px] font-medium">Class 30+0</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D Board Themes -->
+        <div class="space-y-2 pt-2 border-t border-white/10">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#f3d26b]">Board Theme (7 Luxury Materials)</label>
+          <div id="theme-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- Graphics & Audio Settings -->
+        <div class="space-y-3 pt-2 border-t border-white/10">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#f3d26b]">Graphics Quality &amp; Audio</label>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-stone-200">3D Quality Preset</span>
+            <select id="select-quality" class="bg-zinc-900 border border-[#d4af37]/35 rounded-lg px-2.5 py-1.5 text-xs text-[#f4efe6]">
+              <option value="low">Low (Mobile Saver)</option>
+              <option value="medium" selected>Medium (Balanced)</option>
+              <option value="high">High (Soft Shadows)</option>
+              <option value="ultra">Ultra (Max Detail)</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-stone-200">Floor / Wood Texture</span>
+            <select id="select-surface" class="bg-zinc-900 border border-[#d4af37]/35 rounded-lg px-2.5 py-1.5 text-xs text-[#f4efe6]">
+              <option value="wood" selected>Warm Wood Plank</option>
+              <option value="tile">Stone Tile Floor</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-stone-200">Sound Effects Volume</span>
+            <input id="volume-slider" type="range" min="0" max="100" value="70" class="w-36 accent-[#d4af37]" />
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-stone-200">Show Board Coordinates</span>
+            <input id="toggle-coords" type="checkbox" checked class="w-4 h-4 accent-[#d4af37]" />
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-stone-200">Highlight Legal Moves</span>
+            <input id="toggle-highlights" type="checkbox" checked class="w-4 h-4 accent-[#d4af37]" />
+          </div>
+        </div>
+
+        <!-- Export / Import FEN & PGN -->
+        <div class="rounded-2xl p-3.5 bg-white/5 border border-white/10 text-xs text-stone-300 space-y-2 leading-relaxed">
+          <div class="font-semibold text-[#f3d26b]">Export / Import (FEN &amp; PGN)</div>
+          <textarea id="fen-pgn-input" rows="2" placeholder="Paste FEN string to load position..." class="w-full bg-zinc-900/90 border border-white/15 rounded-lg p-2 text-[11px] font-mono text-stone-200"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-copy-fen" class="ghost-btn rounded-lg px-3 py-1.5 text-[11px]">Copy FEN</button>
+            <button id="btn-load-fen" class="ghost-btn rounded-lg px-3 py-1.5 text-[11px]">Load FEN</button>
+            <button id="btn-export-pgn" class="gold-btn rounded-lg px-3 py-1.5 text-[11px]">Copy PGN</button>
+          </div>
+        </div>
+
+        <!-- Stats Summary -->
+        <div class="grid grid-cols-4 gap-2 pt-2 border-t border-white/10 text-center">
+          <div class="rounded-xl bg-white/5 p-2">
+            <div id="stat-played" class="text-base font-bold text-[#f3d26b]">0</div>
+            <div class="text-[10px] text-stone-400 uppercase">Played</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2">
+            <div id="stat-wins" class="text-base font-bold text-emerald-400">0</div>
+            <div class="text-[10px] text-stone-400 uppercase">Wins</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2">
+            <div id="stat-losses" class="text-base font-bold text-rose-400">0</div>
+            <div class="text-[10px] text-stone-400 uppercase">Losses</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2">
+            <div id="stat-draws" class="text-base font-bold text-sky-300">0</div>
+            <div class="text-[10px] text-stone-400 uppercase">Draws</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Promotion Picker Modal -->
+  <div id="promotion-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl p-5 max-w-xs w-full text-center space-y-4">
+      <h3 class="font-royal text-base text-[#f3d26b]">Promote Pawn</h3>
+      <div class="grid grid-cols-4 gap-2">
+        <button data-promo="q" class="promo-btn ghost-btn rounded-xl py-3 text-2xl">♕</button>
+        <button data-promo="r" class="promo-btn ghost-btn rounded-xl py-3 text-2xl">♖</button>
+        <button data-promo="b" class="promo-btn ghost-btn rounded-xl py-3 text-2xl">♗</button>
+        <button data-promo="n" class="promo-btn ghost-btn rounded-xl py-3 text-2xl">♘</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Puzzle Picker Modal -->
+  <div id="puzzle-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl p-5 max-w-md w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-royal text-base text-[#f3d26b]">Tactical Puzzles</h3>
+        <button id="btn-close-puzzle" class="ghost-btn rounded-lg px-2.5 py-1 text-xs">✕</button>
+      </div>
+      <div id="puzzle-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Generic Custom Dialog Modal (No alert/confirm!) -->
+  <div id="dialog-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl p-5 max-w-sm w-full text-center space-y-4">
+      <h3 id="dialog-title" class="font-royal text-lg text-[#f3d26b]">Notice</h3>
+      <p id="dialog-message" class="text-xs sm:text-sm text-stone-200 leading-relaxed"></p>
+      <div id="dialog-actions" class="flex items-center justify-center gap-2"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       CONSTANTS & THEMES
+       ===================================================================== */
+    const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const PIECE_UNICODE = {
+      wk: '♔', wq: '♕', wr: '♖', wb: '♗', wn: '♘', wp: '♙',
+      bk: '♚', bq: '♛', br: '♜', bb: '♝', bn: '♞', bp: '♟'
+    };
+    const PIECE_NAMES = {
+      k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn'
+    };
+    const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+    const THEMES = {
+      royal_wood: {
+        name: 'Royal Wood',
+        swatch: 'from-amber-200 to-amber-900',
+        lightSquare: 0xdcc49c,
+        darkSquare: 0x5c3820,
+        frameColor: 0x2d1a0e,
+        trimColor: 0xd4af37,
+        bgColor: 0x100c08,
+        roughness: 0.42,
+        metalness: 0.08
+      },
+      white_marble: {
+        name: 'White Marble',
+        swatch: 'from-white to-slate-400',
+        lightSquare: 0xf1f3f5,
+        darkSquare: 0x6c757d,
+        frameColor: 0x343a40,
+        trimColor: 0xd4af37,
+        bgColor: 0x0d1015,
+        roughness: 0.18,
+        metalness: 0.12
+      },
+      black_obsidian: {
+        name: 'Black Obsidian',
+        swatch: 'from-zinc-600 to-black',
+        lightSquare: 0x4b4e54,
+        darkSquare: 0x141518,
+        frameColor: 0x090a0c,
+        trimColor: 0xd4af37,
+        bgColor: 0x050506,
+        roughness: 0.15,
+        metalness: 0.35
+      },
+      golden_royal: {
+        name: 'Golden Royal',
+        swatch: 'from-yellow-200 to-amber-700',
+        lightSquare: 0xf3e5ab,
+        darkSquare: 0x8b6914,
+        frameColor: 0x3b2a06,
+        trimColor: 0xffd700,
+        bgColor: 0x120d04,
+        roughness: 0.25,
+        metalness: 0.45
+      },
+      modern_minimalist: {
+        name: 'Modern Minimalist',
+        swatch: 'from-slate-300 to-slate-700',
+        lightSquare: 0xdce2ea,
+        darkSquare: 0x334155,
+        frameColor: 0x1e293b,
+        trimColor: 0x94a3b8,
+        bgColor: 0x0b0f17,
+        roughness: 0.35,
+        metalness: 0.15
+      },
+      dark_luxury: {
+        name: 'Dark Luxury',
+        swatch: 'from-neutral-800 to-amber-900',
+        lightSquare: 0x6b5c4d,
+        darkSquare: 0x1c1917,
+        frameColor: 0x0c0a09,
+        trimColor: 0xeab308,
+        bgColor: 0x060504,
+        roughness: 0.22,
+        metalness: 0.28
+      },
+      tournament_classic: {
+        name: 'Tournament Classic',
+        swatch: 'from-emerald-700 to-stone-200',
+        lightSquare: 0xeeeed2,
+        darkSquare: 0x4f7d45,
+        frameColor: 0x263a22,
+        trimColor: 0xcbd5e1,
+        bgColor: 0x0a110b,
+        roughness: 0.45,
+        metalness: 0.05
+      }
+    };
+
+    const PUZZLES = [
+      {
+        id: 'mate_in_1_back_rank',
+        title: 'Back Rank Mate (Easy)',
+        desc: 'White to move — deliver checkmate in 1 move.',
+        fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1',
+        solution: ['a1a8']
+      },
+      {
+        id: 'scholars_finish',
+        title: 'Queen Strike (Easy)',
+        desc: 'White to move — checkmate on f7.',
+        fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+        solution: ['h5f7']
+      },
+      {
+        id: 'knight_fork',
+        title: 'Royal Fork (Medium)',
+        desc: 'White to move — fork the King and Queen.',
+        fen: 'r1bqk2r/ppp2ppp/2np1n2/2b1N3/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5',
+        solution: ['e5f7']
+      }
+    ];
+
+    /* =====================================================================
+       STORAGE MANAGER (IndexedDB with localStorage fallback)
+       ===================================================================== */
+    class StorageManager {
+      constructor() {
+        this.dbName = 'RoyalChess3D_DB';
+        this.storeName = 'kv';
+        this.db = null;
+      }
+
+      async init() {
+        return new Promise((resolve) => {
+          if (!('indexedDB' in window)) {
+            resolve();
+            return;
+          }
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName);
+            }
+          };
+          req.onsuccess = (e) => {
+            this.db = e.target.result;
+            resolve();
+          };
+          req.onerror = () => resolve();
+        });
+      }
+
+      async get(key) {
+        if (this.db) {
+          return new Promise((resolve) => {
+            try {
+              const tx = this.db.transaction(this.storeName, 'readonly');
+              const req = tx.objectStore(this.storeName).get(key);
+              req.onsuccess = () => resolve(req.result ?? null);
+              req.onerror = () => resolve(null);
+            } catch {
+              resolve(null);
+            }
+          });
+        }
+        try {
+          const raw = localStorage.getItem('rc3d_' + key);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      async set(key, value) {
+        if (this.db) {
+          return new Promise((resolve) => {
+            try {
+              const tx = this.db.transaction(this.storeName, 'readwrite');
+              tx.objectStore(this.storeName).put(value, key);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            } catch {
+              resolve();
+            }
+          });
+        }
+        try {
+          localStorage.setItem('rc3d_' + key, JSON.stringify(value));
+        } catch {}
+      }
+    }
+
+    /* =====================================================================
+       SOUND MANAGER (Web Audio API synthesis, zero external audio URLs)
+       ===================================================================== */
+    class SoundManager {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.volume = 0.7;
+      }
+
+      ensureContext() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playTone(freq, duration = 0.12, type = 'triangle', gainPeak = 0.18) {
+        if (!this.enabled || this.volume <= 0) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.55), now + duration);
+        gain.gain.setValueAtTime(gainPeak * this.volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playClick() { this.playTone(520, 0.05, 'sine', 0.09); }
+      playSelect() { this.playTone(380, 0.07, 'triangle', 0.1); }
+      playMove() { this.playTone(190, 0.11, 'triangle', 0.22); }
+      playCapture() {
+        this.playTone(150, 0.14, 'sawtooth', 0.18);
+        setTimeout(() => this.playTone(110, 0.12, 'triangle', 0.16), 40);
+      }
+      playCheck() {
+        this.playTone(620, 0.12, 'square', 0.1);
+        setTimeout(() => this.playTone(840, 0.16, 'triangle', 0.12), 80);
+      }
+      playVictory() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 0.22, 'triangle', 0.14), i * 110);
+        });
+      }
+    }
+
+    /* =====================================================================
+       CHESS ENGINE (Full FIDE Rules + Undo/Redo Snapshots + FEN/PGN)
+       ===================================================================== */
+    class ChessEngine {
+      constructor() {
+        this.reset(START_FEN);
+      }
+
+      static sqToRC(sq) {
+        const f = FILES.indexOf(sq[0]);
+        const r = 8 - parseInt(sq[1], 10);
+        return [r, f];
+      }
+
+      static rcToSq(r, c) {
+        return FILES[c] + (8 - r);
+      }
+
+      reset(fen = START_FEN) {
+        this.loadFEN(fen);
+        this.history = [];
+        this.redoStack = [];
+        this.positionCounts = new Map();
+        this.recordPosition();
+      }
+
+      loadFEN(fen) {
+        const parts = fen.trim().split(/\s+/);
+        if (parts.length < 2) throw new Error('Invalid FEN');
+        const rows = parts[0].split('/');
+        if (rows.length !== 8) throw new Error('Invalid FEN board rows');
+
+        this.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        for (let r = 0; r < 8; r++) {
+          let c = 0;
+          for (const ch of rows[r]) {
+            if (ch >= '1' && ch <= '8') {
+              c += parseInt(ch, 10);
+            } else {
+              const color = ch === ch.toUpperCase() ? 'w' : 'b';
+              const type = ch.toLowerCase();
+              this.board[r][c] = { color, type };
+              c++;
+            }
+          }
+          if (c !== 8) throw new Error('Invalid FEN row width');
+        }
+
+        this.turn = parts[1] === 'b' ? 'b' : 'w';
+        const castlingStr = parts[2] || '-';
+        this.castling = {
+          K: castlingStr.includes('K'),
+          Q: castlingStr.includes('Q'),
+          k: castlingStr.includes('k'),
+          q: castlingStr.includes('q')
+        };
+        this.enPassant = parts[3] && parts[3] !== '-' ? parts[3] : null;
+        this.halfmoveClock = parseInt(parts[4] || '0', 10) || 0;
+        this.fullmoveNumber = parseInt(parts[5] || '1', 10) || 1;
+      }
+
+      getFEN() {
+        let boardStr = '';
+        for (let r = 0; r < 8; r++) {
+          let empty = 0;
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (!p) {
+              empty++;
+            } else {
+              if (empty) { boardStr += empty; empty = 0; }
+              boardStr += p.color === 'w' ? p.type.toUpperCase() : p.type;
+            }
+          }
+          if (empty) boardStr += empty;
+          if (r < 7) boardStr += '/';
+        }
+        let castling = '';
+        if (this.castling.K) castling += 'K';
+        if (this.castling.Q) castling += 'Q';
+        if (this.castling.k) castling += 'k';
+        if (this.castling.q) castling += 'q';
+        if (!castling) castling = '-';
+        return `${boardStr} ${this.turn} ${castling} ${this.enPassant || '-'} ${this.halfmoveClock} ${this.fullmoveNumber}`;
+      }
+
+      getPositionKey() {
+        return this.getFEN().split(' ').slice(0, 4).join(' ');
+      }
+
+      recordPosition() {
+        const key = this.getPositionKey();
+        this.positionCounts.set(key, (this.positionCounts.get(key) || 0) + 1);
+      }
+
+      unrecordPosition() {
+        const key = this.getPositionKey();
+        const count = this.positionCounts.get(key) || 0;
+        if (count <= 1) this.positionCounts.delete(key);
+        else this.positionCounts.set(key, count - 1);
+      }
+
+      clone() {
+        const e = new ChessEngine();
+        e.loadFEN(this.getFEN());
+        return e;
+      }
+
+      getPieceAt(sq) {
+        const [r, c] = ChessEngine.sqToRC(sq);
+        return this.board[r][c];
+      }
+
+      findKing(color) {
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (p && p.color === color && p.type === 'k') return [r, c];
+          }
+        }
+        return null;
+      }
+
+      isSquareAttacked(r, c, byColor) {
+        // Pawn attacks
+        const pawnRow = byColor === 'w' ? r + 1 : r - 1;
+        if (pawnRow >= 0 && pawnRow < 8) {
+          for (const dc of [-1, 1]) {
+            const pc = c + dc;
+            if (pc >= 0 && pc < 8) {
+              const p = this.board[pawnRow][pc];
+              if (p && p.color === byColor && p.type === 'p') return true;
+            }
+          }
+        }
+        // Knight attacks
+        const knightDeltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (const [dr, dc] of knightDeltas) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = this.board[nr][nc];
+            if (p && p.color === byColor && p.type === 'n') return true;
+          }
+        }
+        // King attacks
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+              const p = this.board[nr][nc];
+              if (p && p.color === byColor && p.type === 'k') return true;
+            }
+          }
+        }
+        // Orthogonal (Rook / Queen)
+        const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
+        for (const [dr, dc] of ortho) {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = this.board[nr][nc];
+            if (p) {
+              if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true;
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+        // Diagonal (Bishop / Queen)
+        const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
+        for (const [dr, dc] of diag) {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = this.board[nr][nc];
+            if (p) {
+              if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true;
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+        return false;
+      }
+
+      isInCheck(color) {
+        const k = this.findKing(color);
+        if (!k) return false;
+        const enemy = color === 'w' ? 'b' : 'w';
+        return this.isSquareAttacked(k[0], k[1], enemy);
+      }
+
+      generatePseudoMoves(color) {
+        const moves = [];
+        const enemy = color === 'w' ? 'b' : 'w';
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (!p || p.color !== color) continue;
+            const from = ChessEngine.rcToSq(r, c);
+
+            if (p.type === 'p') {
+              const dir = color === 'w' ? -1 : 1;
+              const startRow = color === 'w' ? 6 : 1;
+              const promoRow = color === 'w' ? 0 : 7;
+
+              // Forward 1
+              const r1 = r + dir;
+              if (r1 >= 0 && r1 < 8 && !this.board[r1][c]) {
+                const to = ChessEngine.rcToSq(r1, c);
+                moves.push({ from, to, piece: 'p', color, isPromo: r1 === promoRow });
+                // Forward 2
+                const r2 = r + dir * 2;
+                if (r === startRow && !this.board[r2][c]) {
+                  moves.push({ from, to: ChessEngine.rcToSq(r2, c), piece: 'p', color, doublePush: true });
+                }
+              }
+              // Captures & En Passant
+              for (const dc of [-1, 1]) {
+                const nc = c + dc;
+                if (r1 >= 0 && r1 < 8 && nc >= 0 && nc < 8) {
+                  const target = this.board[r1][nc];
+                  const to = ChessEngine.rcToSq(r1, nc);
+                  if (target && target.color === enemy) {
+                    moves.push({ from, to, piece: 'p', color, captured: target.type, isPromo: r1 === promoRow });
+                  } else if (this.enPassant === to) {
+                    moves.push({ from, to, piece: 'p', color, captured: 'p', isEnPassant: true });
+                  }
+                }
+              }
+            } else if (p.type === 'n') {
+              const deltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+              for (const [dr, dc] of deltas) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+                  const t = this.board[nr][nc];
+                  if (!t || t.color === enemy) {
+                    moves.push({ from, to: ChessEngine.rcToSq(nr, nc), piece: 'n', color, captured: t ? t.type : null });
+                  }
+                }
+              }
+            } else if (p.type === 'b' || p.type === 'r' || p.type === 'q') {
+              const dirs = [];
+              if (p.type === 'b' || p.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+              if (p.type === 'r' || p.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+              for (const [dr, dc] of dirs) {
+                let nr = r + dr, nc = c + dc;
+                while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+                  const t = this.board[nr][nc];
+                  if (!t) {
+                    moves.push({ from, to: ChessEngine.rcToSq(nr, nc), piece: p.type, color });
+                  } else {
+                    if (t.color === enemy) {
+                      moves.push({ from, to: ChessEngine.rcToSq(nr, nc), piece: p.type, color, captured: t.type });
+                    }
+                    break;
+                  }
+                  nr += dr; nc += dc;
+                }
+              }
+            } else if (p.type === 'k') {
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  if (!dr && !dc) continue;
+                  const nr = r + dr, nc = c + dc;
+                  if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+                    const t = this.board[nr][nc];
+                    if (!t || t.color === enemy) {
+                      moves.push({ from, to: ChessEngine.rcToSq(nr, nc), piece: 'k', color, captured: t ? t.type : null });
+                    }
+                  }
+                }
+              }
+              // Castling
+              if (!this.isInCheck(color)) {
+                const row = color === 'w' ? 7 : 0;
+                if (r === row && c === 4) {
+                  // Kingside
+                  if ((color === 'w' ? this.castling.K : this.castling.k) &&
+                      !this.board[row][5] && !this.board[row][6] &&
+                      !this.isSquareAttacked(row, 5, enemy) && !this.isSquareAttacked(row, 6, enemy)) {
+                    moves.push({ from, to: ChessEngine.rcToSq(row, 6), piece: 'k', color, castle: 'K' });
+                  }
+                  // Queenside
+                  if ((color === 'w' ? this.castling.Q : this.castling.q) &&
+                      !this.board[row][1] && !this.board[row][2] && !this.board[row][3] &&
+                      !this.isSquareAttacked(row, 3, enemy) && !this.isSquareAttacked(row, 2, enemy)) {
+                    moves.push({ from, to: ChessEngine.rcToSq(row, 2), piece: 'k', color, castle: 'Q' });
+                  }
+                }
+              }
+            }
+          }
+        }
+        return moves;
+      }
+
+      getLegalMoves(fromSq = null) {
+        const pseudo = this.generatePseudoMoves(this.turn);
+        const legal = [];
+        for (const m of pseudo) {
+          if (fromSq && m.from !== fromSq) continue;
+          const test = this.clone();
+          test.applyRawMove(m, 'q');
+          if (!test.isInCheck(this.turn)) {
+            legal.push(m);
+          }
+        }
+        return legal;
+      }
+
+      applyRawMove(move, promotion = 'q') {
+        const [fr, fc] = ChessEngine.sqToRC(move.from);
+        const [tr, tc] = ChessEngine.sqToRC(move.to);
+        const moving = this.board[fr][fc];
+
+        // Clear source
+        this.board[fr][fc] = null;
+
+        // En passant capture
+        if (move.isEnPassant) {
+          const capRow = moving.color === 'w' ? tr + 1 : tr - 1;
+          this.board[capRow][tc] = null;
+        }
+
+        // Castling rook move
+        if (move.castle === 'K') {
+          this.board[tr][5] = this.board[tr][7];
+          this.board[tr][7] = null;
+        } else if (move.castle === 'Q') {
+          this.board[tr][3] = this.board[tr][0];
+          this.board[tr][0] = null;
+        }
+
+        // Place moving piece (with promotion if applicable)
+        this.board[tr][tc] = {
+          color: moving.color,
+          type: move.isPromo ? (promotion || 'q') : moving.type
+        };
+
+        // Update castling rights
+        if (moving.type === 'k') {
+          if (moving.color === 'w') { this.castling.K = false; this.castling.Q = false; }
+          else { this.castling.k = false; this.castling.q = false; }
+        }
+        if (move.from === 'h1' || move.to === 'h1') this.castling.K = false;
+        if (move.from === 'a1' || move.to === 'a1') this.castling.Q = false;
+        if (move.from === 'h8' || move.to === 'h8') this.castling.k = false;
+        if (move.from === 'a8' || move.to === 'a8') this.castling.q = false;
+
+        // En passant target
+        if (move.doublePush) {
+          const epRow = moving.color === 'w' ? fr - 1 : fr + 1;
+          this.enPassant = ChessEngine.rcToSq(epRow, fc);
+        } else {
+          this.enPassant = null;
+        }
+
+        // Halfmove / fullmove clocks
+        if (moving.type === 'p' || move.captured) this.halfmoveClock = 0;
+        else this.halfmoveClock++;
+
+        if (this.turn === 'b') this.fullmoveNumber++;
+        this.turn = this.turn === 'w' ? 'b' : 'w';
+      }
+
+      formatSAN(move, promo, isCheck, isMate) {
+        if (move.castle === 'K') return 'O-O' + (isMate ? '#' : isCheck ? '+' : '');
+        if (move.castle === 'Q') return 'O-O-O' + (isMate ? '#' : isCheck ? '+' : '');
+        let san = '';
+        if (move.piece !== 'p') san += move.piece.toUpperCase();
+        else if (move.captured) san += move.from[0];
+        if (move.captured) san += 'x';
+        san += move.to;
+        if (move.isPromo) san += '=' + (promo || 'q').toUpperCase();
+        if (isMate) san += '#';
+        else if (isCheck) san += '+';
+        return san;
+      }
+
+      makeMove(fromSq, toSq, promotion = 'q') {
+        const legal = this.getLegalMoves(fromSq);
+        const move = legal.find(m => m.to === toSq);
+        if (!move) return null;
+
+        const prevFEN = this.getFEN();
+        this.applyRawMove(move, promotion);
+        const afterFEN = this.getFEN();
+        this.recordPosition();
+
+        const status = this.getGameStatus();
+        const isMate = status.over && status.type === 'checkmate';
+        const san = this.formatSAN(move, promotion, !!status.inCheck, isMate);
+
+        const entry = {
+          ...move,
+          promotion: move.isPromo ? promotion : null,
+          prevFEN,
+          afterFEN,
+          san
+        };
+
+        this.history.push(entry);
+        this.redoStack = []; // clear redo branch on new move
+        return entry;
+      }
+
+      undoMove() {
+        if (this.history.length === 0) return null;
+        const entry = this.history.pop();
+        this.unrecordPosition();
+        this.loadFEN(entry.prevFEN);
+        this.redoStack.push(entry);
+        return entry;
+      }
+
+      redoMove() {
+        if (this.redoStack.length === 0) return null;
+        const entry = this.redoStack.pop();
+        this.loadFEN(entry.afterFEN);
+        this.recordPosition();
+        this.history.push(entry);
+        return entry;
+      }
+
+      isInsufficientMaterial() {
+        const pieces = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (p && p.type !== 'k') pieces.push(p);
+          }
+        }
+        if (pieces.length === 0) return true;
+        if (pieces.length === 1 && (pieces[0].type === 'n' || pieces[0].type === 'b')) return true;
+        return false;
+      }
+
+      isThreefoldRepetition() {
+        const key = this.getPositionKey();
+        return (this.positionCounts.get(key) || 0) >= 3;
+      }
+
+      isFivefoldRepetition() {
+        const key = this.getPositionKey();
+        return (this.positionCounts.get(key) || 0) >= 5;
+      }
+
+      getGameStatus() {
+        const inCheck = this.isInCheck(this.turn);
+        const legalMoves = this.getLegalMoves();
+
+        if (legalMoves.length === 0) {
+          if (inCheck) {
+            return {
+              over: true,
+              type: 'checkmate',
+              winner: this.turn === 'w' ? 'b' : 'w',
+              reason: `Checkmate! ${this.turn === 'w' ? 'Black' : 'White'} wins.`
+            };
+          }
+          return {
+            over: true,
+            type: 'stalemate',
+            winner: null,
+            reason: 'Draw by Stalemate.'
+          };
+        }
+
+        if (this.isInsufficientMaterial()) {
+          return { over: true, type: 'draw', winner: null, reason: 'Draw by Insufficient Material (Dead Position).' };
+        }
+        // FIDE Automatic Draws
+        if (this.isFivefoldRepetition()) {
+          return { over: true, type: 'draw', winner: null, reason: 'Automatic Draw by Fivefold Repetition.' };
+        }
+        if (this.halfmoveClock >= 150) {
+          return { over: true, type: 'draw', winner: null, reason: 'Automatic Draw by 75-Move Rule.' };
+        }
+
+        // Claimable Draws (NOT automatic)
+        const canClaimDraw = this.halfmoveClock >= 100 || this.isThreefoldRepetition();
+        return { over: false, inCheck, canClaimDraw };
+      }
+
+      exportPGN() {
+        const lines = [];
+        for (let i = 0; i < this.history.length; i += 2) {
+          const num = Math.floor(i / 2) + 1;
+          const w = this.history[i]?.san || '';
+          const b = this.history[i + 1]?.san || '';
+          lines.push(`${num}. ${w}${b ? ' ' + b : ''}`);
+        }
+        return lines.join(' ');
+      }
+    }
+
+    /* =====================================================================
+       CHESS AI (Alpha-Beta Minimax with 3 Distinct Difficulty Tiers)
+       ===================================================================== */
+    class ChessAI {
+      static evaluate(engine) {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = engine.board[r][c];
+            if (!p) continue;
+            let val = PIECE_VALUES[p.type] || 0;
+            // Center control bonus
+            const distCenter = Math.abs(3.5 - r) + Math.abs(3.5 - c);
+            if (p.type !== 'k') val += Math.round((7 - distCenter) * 4);
+            score += p.color === 'w' ? val : -val;
+          }
+        }
+        return score;
+      }
+
+      static minimax(engine, depth, alpha, beta, maximizing) {
+        const legal = engine.getLegalMoves();
+        if (depth === 0 || legal.length === 0) {
+          if (legal.length === 0) {
+            if (engine.isInCheck(engine.turn)) {
+              return maximizing ? -99999 - depth : 99999 + depth;
+            }
+            return 0;
+          }
+          return ChessAI.evaluate(engine);
+        }
+
+        // Sort captures first for better pruning
+        legal.sort((a, b) => (b.captured ? PIECE_VALUES[b.captured] : 0) - (a.captured ? PIECE_VALUES[a.captured] : 0));
+
+        if (maximizing) {
+          let maxEval = -Infinity;
+          for (const m of legal) {
+            const child = engine.clone();
+            child.applyRawMove(m, 'q');
+            const ev = ChessAI.minimax(child, depth - 1, alpha, beta, false);
+            if (ev > maxEval) maxEval = ev;
+            if (ev > alpha) alpha = ev;
+            if (beta <= alpha) break;
+          }
+          return maxEval;
+        } else {
+          let minEval = Infinity;
+          for (const m of legal) {
+            const child = engine.clone();
+            child.applyRawMove(m, 'q');
+            const ev = ChessAI.minimax(child, depth - 1, alpha, beta, true);
+            if (ev < minEval) minEval = ev;
+            if (ev < beta) beta = ev;
+            if (beta <= alpha) break;
+          }
+          return minEval;
+        }
+      }
+
+      static chooseMove(engine, difficulty = 'medium') {
+        const legal = engine.getLegalMoves();
+        if (legal.length === 0) return null;
+
+        const isWhite = engine.turn === 'w';
+        const depth = difficulty === 'easy' ? 1 : difficulty === 'medium' ? 2 : 3;
+
+        const scored = legal.map(m => {
+          const child = engine.clone();
+          child.applyRawMove(m, 'q');
+          const score = ChessAI.minimax(child, depth - 1, -Infinity, Infinity, !isWhite);
+          return { move: m, score };
+        });
+
+        scored.sort((a, b) => isWhite ? b.score - a.score : a.score - b.score);
+
+        if (difficulty === 'easy') {
+          const pool = scored.slice(0, Math.min(4, scored.length));
+          return pool[Math.floor(Math.random() * pool.length)].move;
+        }
+        return scored[0].move;
+      }
+    }
+
+    /* =====================================================================
+       3D SCENE MANAGER (Three.js Staunton Procedural Pieces + 7 Themes)
+       ===================================================================== */
+    class ChessScene3D {
+      constructor(container, onSquareTap) {
+        this.container = container;
+        this.onSquareTap = onSquareTap;
+        this.flipped = false;
+        this.cameraLocked = false;
+
+        this.camState = { theta: 0, phi: 0.72, radius: 11.2 };
+        this.targetCam = { theta: 0, phi: 0.72, radius: 11.2, smooth: false };
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x100c08);
+
+        this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.container.appendChild(this.renderer.domElement);
+
+        this.boardGroup = new THREE.Group();
+        this.pieceGroup = new THREE.Group();
+        this.highlightGroup = new THREE.Group();
+        this.scene.add(this.boardGroup, this.pieceGroup, this.highlightGroup);
+
+        this.squareMeshes = new Map();
+        this.pieceMeshes = new Map();
+        this.activeAnimations = [];
+        this.surfaceType = 'wood';
+        this.lastFrameTime = performance.now();
+        this.raycaster = new THREE.Raycaster();
+        this.pointer = new THREE.Vector2();
+
+        this.setupLights();
+        this.setupBackdrop();
+        this.setupControls();
+        this.updateCameraPosition();
+
+        window.addEventListener('resize', () => this.onResize());
+      }
+
+      createProceduralSurfaceTexture(kind = 'wood') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        if (kind === 'tile') {
+          ctx.fillStyle = '#2d3138';
+          ctx.fillRect(0, 0, 512, 512);
+          const step = 128;
+          for (let y = 0; y < 512; y += step) {
+            for (let x = 0; x < 512; x += step) {
+              const shade = ((x / step + y / step) % 2 === 0) ? '#373c45' : '#2f343c';
+              ctx.fillStyle = shade;
+              ctx.fillRect(x + 3, y + 3, step - 6, step - 6);
+              ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(x + 4, y + 4, step - 8, step - 8);
+            }
+          }
+        } else {
+          // Warm classical wood plank texture
+          ctx.fillStyle = '#3b2414';
+          ctx.fillRect(0, 0, 512, 512);
+          const planks = 8;
+          const plankH = 512 / planks;
+          for (let i = 0; i < planks; i++) {
+            const y = i * plankH;
+            ctx.fillStyle = i % 2 === 0 ? '#462b18' : '#3a2313';
+            ctx.fillRect(0, y, 512, plankH - 2);
+            ctx.strokeStyle = 'rgba(20, 11, 5, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, y + plankH - 1);
+            ctx.lineTo(512, y + plankH - 1);
+            ctx.stroke();
+
+            // Subtle wood grain lines
+            ctx.strokeStyle = 'rgba(225, 178, 115, 0.08)';
+            ctx.lineWidth = 1.5;
+            for (let g = 0; g < 5; g++) {
+              ctx.beginPath();
+              const gy = y + 8 + g * 10;
+              ctx.moveTo(0, gy);
+              ctx.bezierCurveTo(170, gy - 4, 340, gy + 4, 512, gy);
+              ctx.stroke();
+            }
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(kind === 'tile' ? 8 : 6, kind === 'tile' ? 8 : 6);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      applySurfaceTexture(kind = 'wood') {
+        this.surfaceType = kind;
+        if (!this.floorMesh) return;
+        if (this.floorMesh.material.map) {
+          this.floorMesh.material.map.dispose();
+        }
+        this.floorMesh.material.map = this.createProceduralSurfaceTexture(kind);
+        this.floorMesh.material.color.setHex(0xffffff);
+        this.floorMesh.material.roughness = kind === 'tile' ? 0.35 : 0.52;
+        this.floorMesh.material.metalness = kind === 'tile' ? 0.22 : 0.1;
+        this.floorMesh.material.needsUpdate = true;
+      }
+
+      setupBackdrop() {
+        // Soft classical room/sky gradient dome + fog
+        this.scene.fog = new THREE.FogExp2(0x231d17, 0.02);
+        const domeGeo = new THREE.SphereGeometry(44, 32, 24);
+        const domeMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: {
+            topColor: { value: new THREE.Color(0x3a3026) },
+            midColor: { value: new THREE.Color(0x251f19) },
+            bottomColor: { value: new THREE.Color(0x16120e) }
+          },
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 midColor;
+            uniform vec3 bottomColor;
+            varying vec3 vWorldPos;
+            void main() {
+              float h = normalize(vWorldPos).y;
+              vec3 col = h >= 0.0
+                ? mix(midColor, topColor, pow(clamp(h, 0.0, 1.0), 0.6))
+                : mix(midColor, bottomColor, pow(clamp(-h * 1.4, 0.0, 1.0), 0.7));
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        this.backdropDome = new THREE.Mesh(domeGeo, domeMat);
+        this.scene.add(this.backdropDome);
+
+        // Selectable floor / wood surface plane
+        const floorGeo = new THREE.CircleGeometry(28, 64);
+        const floorMat = new THREE.MeshStandardMaterial({
+          map: this.createProceduralSurfaceTexture('wood'),
+          color: 0xffffff,
+          roughness: 0.52,
+          metalness: 0.1
+        });
+        this.floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        this.floorMesh.rotation.x = -Math.PI / 2;
+        this.floorMesh.position.y = -0.62;
+        this.floorMesh.receiveShadow = true;
+        this.scene.add(this.floorMesh);
+      }
+
+      setupLights() {
+        const hemi = new THREE.HemisphereLight(0xfff5e0, 0x2b231c, 0.92);
+        this.scene.add(hemi);
+
+        const dir = new THREE.DirectionalLight(0xfff0cf, 1.35);
+        dir.position.set(7.5, 14.5, 8.5);
+        dir.castShadow = true;
+        dir.shadow.mapSize.set(1024, 1024);
+        dir.shadow.bias = -0.0004;
+        dir.shadow.camera.near = 2;
+        dir.shadow.camera.far = 36;
+        const d = 6.2;
+        dir.shadow.camera.left = -d;
+        dir.shadow.camera.right = d;
+        dir.shadow.camera.top = d;
+        dir.shadow.camera.bottom = -d;
+        this.scene.add(dir);
+
+        const rim = new THREE.DirectionalLight(0xe6be6a, 0.45);
+        rim.position.set(-8.5, 7, -8.5);
+        this.scene.add(rim);
+      }
+
+      onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      setBoardFlipped(flip) {
+        this.flipped = !!flip;
+        this.targetCam.theta = this.flipped ? Math.PI : 0;
+        this.targetCam.smooth = true;
+      }
+
+      setCameraPreset(preset) {
+        if (this.cameraLocked) return;
+        if (preset === 'white') {
+          this.targetCam = { theta: this.flipped ? Math.PI : 0, phi: 0.72, radius: 11.2, smooth: true };
+        } else if (preset === 'black') {
+          this.targetCam = { theta: this.flipped ? 0 : Math.PI, phi: 0.72, radius: 11.2, smooth: true };
+        } else if (preset === 'top') {
+          this.targetCam = { theta: 0, phi: 0.08, radius: 11.5, smooth: true };
+        }
+      }
+
+      setQuality(level = 'medium') {
+        const dpr = window.devicePixelRatio || 1;
+        if (level === 'low') {
+          this.renderer.setPixelRatio(1);
+          this.renderer.shadowMap.enabled = false;
+        } else if (level === 'medium') {
+          this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+          this.renderer.shadowMap.enabled = true;
+        } else if (level === 'high') {
+          this.renderer.setPixelRatio(Math.min(dpr, 2));
+          this.renderer.shadowMap.enabled = true;
+        } else {
+          this.renderer.setPixelRatio(dpr);
+          this.renderer.shadowMap.enabled = true;
+        }
+      }
+
+      sqToWorld(sq) {
+        const [r, c] = ChessEngine.sqToRC(sq);
+        const x = c - 3.5;
+        const z = r - 3.5;
+        return [x, z];
+      }
+
+      buildBoard(themeKey = 'royal_wood') {
+        const theme = THEMES[themeKey] || THEMES.royal_wood;
+        this.scene.background = new THREE.Color(theme.bgColor);
+        if (this.scene.fog) this.scene.fog.color.setHex(theme.bgColor);
+        if (this.backdropDome && this.backdropDome.material.uniforms) {
+          const base = new THREE.Color(theme.bgColor);
+          this.backdropDome.material.uniforms.midColor.value.copy(base);
+          this.backdropDome.material.uniforms.topColor.value.copy(base).offsetHSL(0, -0.04, 0.08);
+          this.backdropDome.material.uniforms.bottomColor.value.copy(base).offsetHSL(0, 0.02, -0.04);
+        }
+        if (this.floorMesh) {
+          this.applySurfaceTexture(this.surfaceType);
+        }
+
+        while (this.boardGroup.children.length) {
+          this.boardGroup.remove(this.boardGroup.children[0]);
+        }
+        this.squareMeshes.clear();
+
+        // Stepped classical plinth & beveled frame for richer 3D depth
+        const plinthGeo = new THREE.BoxGeometry(9.35, 0.22, 9.35);
+        const plinthMat = new THREE.MeshStandardMaterial({
+          color: theme.trimColor,
+          roughness: 0.28,
+          metalness: 0.72
+        });
+        const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+        plinth.position.y = -0.52;
+        plinth.receiveShadow = true;
+        this.boardGroup.add(plinth);
+
+        const frameGeo = new THREE.BoxGeometry(9.05, 0.46, 9.05);
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: theme.frameColor,
+          roughness: theme.roughness + 0.08,
+          metalness: theme.metalness
+        });
+        const frame = new THREE.Mesh(frameGeo, frameMat);
+        frame.position.y = -0.24;
+        frame.receiveShadow = true;
+        this.boardGroup.add(frame);
+
+        // Metallic trim border
+        const trimGeo = new THREE.BoxGeometry(8.22, 0.09, 8.22);
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: theme.trimColor,
+          roughness: 0.22,
+          metalness: 0.84
+        });
+        const trim = new THREE.Mesh(trimGeo, trimMat);
+        trim.position.y = -0.015;
+        this.boardGroup.add(trim);
+
+        // 64 Squares
+        const sqGeo = new THREE.BoxGeometry(1, 0.08, 1);
+        const lightMat = new THREE.MeshStandardMaterial({
+          color: theme.lightSquare,
+          roughness: theme.roughness,
+          metalness: theme.metalness
+        });
+        const darkMat = new THREE.MeshStandardMaterial({
+          color: theme.darkSquare,
+          roughness: theme.roughness,
+          metalness: theme.metalness
+        });
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const isLight = (r + c) % 2 === 0;
+            const mesh = new THREE.Mesh(sqGeo, isLight ? lightMat : darkMat);
+            const sq = ChessEngine.rcToSq(r, c);
+            mesh.position.set(c - 3.5, 0, r - 3.5);
+            mesh.receiveShadow = true;
+            mesh.userData = { square: sq };
+            this.boardGroup.add(mesh);
+            this.squareMeshes.set(sq, mesh);
+          }
+        }
+      }
+
+      createPieceMesh(type, color, isSelected = false) {
+        const group = new THREE.Group();
+        const isWhite = color === 'w';
+        const mat = new THREE.MeshStandardMaterial({
+          color: isSelected ? 0xf6db82 : (isWhite ? 0xf3e7cf : 0x1b191d),
+          roughness: isWhite ? 0.24 : 0.16,
+          metalness: isSelected ? 0.45 : (isWhite ? 0.08 : 0.28)
+        });
+
+        // Classic Staunton green baize / felt bottom pad
+        const feltMat = new THREE.MeshStandardMaterial({
+          color: 0x1f5c2e,
+          roughness: 0.9,
+          metalness: 0.0
+        });
+        const baseRadius = type === 'k' ? 0.42 : type === 'q' ? 0.40 : type === 'r' ? 0.38 : type === 'b' ? 0.37 : type === 'n' ? 0.38 : 0.35;
+        const feltPad = new THREE.Mesh(new THREE.CylinderGeometry(baseRadius * 0.92, baseRadius * 0.94, 0.025, 32), feltMat);
+        feltPad.position.y = 0.015;
+        feltPad.receiveShadow = true;
+        group.add(feltPad);
+
+        const addLathe = (points, y = 0.028, segs = 40) => {
+          const v = points.map(p => new THREE.Vector2(p[0], p[1]));
+          const geo = new THREE.LatheGeometry(v, segs);
+          geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.y = y;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          group.add(mesh);
+        };
+
+        const addRing = (radius, tube, y, rotX = Math.PI / 2) => {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 18, 40), mat);
+          ring.position.y = y;
+          ring.rotation.x = rotX;
+          ring.castShadow = true;
+          ring.receiveShadow = true;
+          group.add(ring);
+        };
+
+        // Staunton 3D silhouette modeled closely after classical turned wood/ebony/ivory sets
+        if (type === 'p') {
+          addLathe([
+            [0, 0], [0.35, 0], [0.35, 0.05], [0.30, 0.11], [0.22, 0.17],
+            [0.14, 0.35], [0.10, 0.50], [0.17, 0.54], [0.15, 0.58], [0.06, 0.60], [0, 0.60]
+          ]);
+          addRing(0.15, 0.02, 0.565);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 32, 32), mat);
+          head.position.y = 0.76;
+          head.castShadow = true;
+          head.receiveShadow = true;
+          group.add(head);
+        } else if (type === 'r') {
+          addLathe([
+            [0, 0], [0.38, 0], [0.38, 0.06], [0.33, 0.12], [0.24, 0.21],
+            [0.185, 0.68], [0.30, 0.75], [0.30, 0.84], [0.20, 0.84], [0.20, 0.75], [0, 0.75]
+          ]);
+          addRing(0.21, 0.024, 0.71);
+          for (let i = 0; i < 6; i++) {
+            const angle = (i * Math.PI) / 3;
+            const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.15, 0.105), mat);
+            merlon.position.set(Math.cos(angle) * 0.235, 0.90, Math.sin(angle) * 0.235);
+            merlon.rotation.y = -angle;
+            merlon.castShadow = true;
+            group.add(merlon);
+          }
+        } else if (type === 'n') {
+          // Stepped Staunton pedestal
+          addLathe([
+            [0, 0], [0.38, 0], [0.38, 0.06], [0.33, 0.12], [0.24, 0.20],
+            [0.18, 0.34], [0.22, 0.40], [0.12, 0.43], [0, 0.43]
+          ]);
+          addRing(0.205, 0.022, 0.415);
+
+          // Sweeping arched horse head & neck profile via ExtrudeGeometry
+          const horseShape = new THREE.Shape();
+          horseShape.moveTo(-0.18, 0.0);
+          horseShape.bezierCurveTo(-0.22, 0.22, -0.17, 0.48, -0.05, 0.66); // arched back/mane curve
+          horseShape.lineTo(-0.08, 0.76); // ear tip
+          horseShape.lineTo(0.01, 0.69);  // between ears
+          horseShape.lineTo(0.05, 0.76);  // front ear
+          horseShape.lineTo(0.10, 0.64);  // forehead
+          horseShape.bezierCurveTo(0.24, 0.58, 0.31, 0.48, 0.29, 0.39); // muzzle bridge
+          horseShape.bezierCurveTo(0.27, 0.33, 0.19, 0.33, 0.15, 0.38); // nostril/lip
+          horseShape.bezierCurveTo(0.12, 0.30, 0.15, 0.16, 0.19, 0.0);  // jaw & throat
+          horseShape.closePath();
+
+          const horseGeo = new THREE.ExtrudeGeometry(horseShape, {
+            depth: 0.20,
+            bevelEnabled: true,
+            bevelSegments: 5,
+            steps: 1,
+            bevelSize: 0.032,
+            bevelThickness: 0.032
+          });
+          horseGeo.rotateY(Math.PI / 2);
+          horseGeo.computeVertexNormals();
+          const horseMesh = new THREE.Mesh(horseGeo, mat);
+          horseMesh.position.set(-0.10, 0.42, 0);
+          horseMesh.castShadow = true;
+          horseMesh.receiveShadow = true;
+          group.add(horseMesh);
+
+          // Sculpted mane ridge along back of neck
+          for (let i = 0; i < 6; i++) {
+            const t = i / 5;
+            const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.06), mat);
+            ridge.position.set(0, 0.50 + t * 0.20, -0.17 + t * 0.11);
+            ridge.rotation.x = -0.55;
+            ridge.castShadow = true;
+            group.add(ridge);
+          }
+        } else if (type === 'b') {
+          addLathe([
+            [0, 0], [0.37, 0], [0.37, 0.06], [0.32, 0.12], [0.23, 0.21],
+            [0.14, 0.65], [0.23, 0.73], [0.22, 0.94], [0.13, 1.10], [0.04, 1.18], [0, 1.20]
+          ]);
+          addRing(0.20, 0.024, 0.72);
+          // Mitre cleft notch accent
+          const cleft = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.18, 0.05),
+            new THREE.MeshStandardMaterial({ color: isWhite ? 0x9c8b70 : 0x0c0b0e, roughness: 0.6 })
+          );
+          cleft.position.set(0, 0.96, 0.19);
+          group.add(cleft);
+          const fin = new THREE.Mesh(new THREE.SphereGeometry(0.068, 24, 24), mat);
+          fin.position.y = 1.25;
+          fin.castShadow = true;
+          group.add(fin);
+        } else if (type === 'q') {
+          addLathe([
+            [0, 0], [0.40, 0], [0.40, 0.07], [0.35, 0.14], [0.25, 0.24],
+            [0.145, 0.78], [0.28, 0.90], [0.21, 1.10], [0.27, 1.19], [0.11, 1.25], [0, 1.27]
+          ]);
+          addRing(0.22, 0.025, 0.86);
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI * 2) / 12;
+            const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 16), mat);
+            pearl.position.set(Math.cos(a) * 0.23, 1.19, Math.sin(a) * 0.23);
+            pearl.castShadow = true;
+            group.add(pearl);
+          }
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(0.10, 28, 28), mat);
+          crown.position.y = 1.36;
+          crown.castShadow = true;
+          group.add(crown);
+        } else if (type === 'k') {
+          addLathe([
+            [0, 0], [0.42, 0], [0.42, 0.07], [0.36, 0.15], [0.26, 0.25],
+            [0.165, 0.82], [0.31, 0.96], [0.24, 1.19], [0.13, 1.28], [0, 1.30]
+          ]);
+          addRing(0.24, 0.028, 0.92);
+          const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.30, 0.072), mat);
+          vBar.position.y = 1.46;
+          vBar.castShadow = true;
+          const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.072, 0.072), mat);
+          hBar.position.y = 1.49;
+          hBar.castShadow = true;
+          group.add(vBar, hBar);
+        }
+
+        if (isSelected) group.position.y = 0.24;
+        return group;
+      }
+
+      syncPiecesFromEngine(engine, selectedSq = null, animatedMove = null) {
+        while (this.pieceGroup.children.length) {
+          this.pieceGroup.remove(this.pieceGroup.children[0]);
+        }
+        this.pieceMeshes.clear();
+        this.activeAnimations = [];
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = engine.board[r][c];
+            if (!p) continue;
+            const sq = ChessEngine.rcToSq(r, c);
+            const [x, z] = this.sqToWorld(sq);
+            const mesh = this.createPieceMesh(p.type, p.color, sq === selectedSq);
+            mesh.position.x = x;
+            mesh.position.z = z;
+            mesh.userData = { square: sq };
+            if (p.type === 'n' && p.color === 'b') mesh.rotation.y = Math.PI;
+
+            if (animatedMove && animatedMove.to === sq) {
+              const [sx, sz] = this.sqToWorld(animatedMove.from);
+              mesh.position.set(sx, 0.04, sz);
+              this.activeAnimations.push({
+                mesh,
+                fromX: sx,
+                fromZ: sz,
+                toX: x,
+                toZ: z,
+                arcHeight: animatedMove.piece === 'n' ? 1.15 : 0.36,
+                elapsed: 0,
+                duration: 0.45
+              });
+            }
+
+            this.pieceGroup.add(mesh);
+            this.pieceMeshes.set(sq, mesh);
+          }
+        }
+      }
+
+      updateHighlights(selectedSq, legalMoves, lastMove, checkSq) {
+        while (this.highlightGroup.children.length) {
+          this.highlightGroup.remove(this.highlightGroup.children[0]);
+        }
+
+        const addTile = (sq, color, opacity = 0.45, scale = 0.92) => {
+          const [x, z] = this.sqToWorld(sq);
+          const geo = new THREE.PlaneGeometry(scale, scale);
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+          const tile = new THREE.Mesh(geo, mat);
+          tile.rotation.x = -Math.PI / 2;
+          tile.position.set(x, 0.045, z);
+          this.highlightGroup.add(tile);
+        };
+
+        if (lastMove) {
+          addTile(lastMove.from, 0xd4af37, 0.28, 0.96);
+          addTile(lastMove.to, 0xd4af37, 0.36, 0.96);
+        }
+        if (checkSq) {
+          addTile(checkSq, 0xef4444, 0.55, 0.98);
+        }
+        if (selectedSq) {
+          addTile(selectedSq, 0x38bdf8, 0.45, 0.94);
+        }
+        if (legalMoves && legalMoves.length) {
+          for (const m of legalMoves) {
+            const [x, z] = this.sqToWorld(m.to);
+            if (m.captured) {
+              const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.32, 0.44, 24),
+                new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+              );
+              ring.rotation.x = -Math.PI / 2;
+              ring.position.set(x, 0.048, z);
+              this.highlightGroup.add(ring);
+            } else {
+              const dot = new THREE.Mesh(
+                new THREE.CircleGeometry(0.14, 20),
+                new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.78 })
+              );
+              dot.rotation.x = -Math.PI / 2;
+              dot.position.set(x, 0.048, z);
+              this.highlightGroup.add(dot);
+            }
+          }
+        }
+      }
+
+      setupControls() {
+        let isDragging = false;
+        let moved = false;
+        let startX = 0, startY = 0;
+
+        const el = this.renderer.domElement;
+
+        el.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          moved = false;
+          startX = e.clientX;
+          startY = e.clientY;
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!isDragging || this.cameraLocked) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+          this.targetCam.smooth = false;
+          this.camState.theta -= dx * 0.008;
+          this.camState.phi = Math.max(0.08, Math.min(1.42, this.camState.phi - dy * 0.007));
+          this.targetCam.theta = this.camState.theta;
+          this.targetCam.phi = this.camState.phi;
+          startX = e.clientX;
+          startY = e.clientY;
+          this.updateCameraPosition();
+        });
+
+        el.addEventListener('pointerup', (e) => {
+          if (!moved) this.pickSquare(e.clientX, e.clientY);
+          isDragging = false;
+        });
+
+        el.addEventListener('wheel', (e) => {
+          if (this.cameraLocked) return;
+          e.preventDefault();
+          this.camState.radius = Math.max(6, Math.min(18, this.camState.radius + e.deltaY * 0.01));
+          this.targetCam.radius = this.camState.radius;
+          this.updateCameraPosition();
+        }, { passive: false });
+      }
+
+      pickSquare(clientX, clientY) {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+
+        const hits = this.raycaster.intersectObjects(Array.from(this.squareMeshes.values()));
+        if (hits.length > 0) {
+          const sq = hits[0].object.userData.square;
+          if (sq && this.onSquareTap) this.onSquareTap(sq);
+        }
+      }
+
+      updateCameraPosition() {
+        const { theta, phi, radius } = this.camState;
+        this.camera.position.set(
+          radius * Math.sin(phi) * Math.sin(theta),
+          radius * Math.cos(phi),
+          radius * Math.sin(phi) * Math.cos(theta)
+        );
+        this.camera.lookAt(0, 0, 0);
+      }
+
+      render() {
+        const now = performance.now();
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+        this.lastFrameTime = now;
+
+        // Smooth time-based piece glide & arc animation (quintic ease-in-out + sine arc)
+        for (let i = this.activeAnimations.length - 1; i >= 0; i--) {
+          const anim = this.activeAnimations[i];
+          anim.elapsed += dt;
+          const rawT = Math.min(1, anim.elapsed / anim.duration);
+          const eased = rawT < 0.5
+            ? 16 * rawT * rawT * rawT * rawT * rawT
+            : 1 - Math.pow(-2 * rawT + 2, 5) / 2;
+          const hop = Math.sin(rawT * Math.PI) * anim.arcHeight;
+
+          anim.mesh.position.x = anim.fromX + (anim.toX - anim.fromX) * eased;
+          anim.mesh.position.z = anim.fromZ + (anim.toZ - anim.fromZ) * eased;
+          anim.mesh.position.y = 0.04 + hop;
+
+          if (rawT >= 1) {
+            anim.mesh.position.y = 0.04;
+            this.activeAnimations.splice(i, 1);
+          }
+        }
+
+        if (this.targetCam.smooth) {
+          const camAlpha = 1 - Math.exp(-10 * dt);
+          this.camState.theta += (this.targetCam.theta - this.camState.theta) * camAlpha;
+          this.camState.phi += (this.targetCam.phi - this.camState.phi) * camAlpha;
+          this.camState.radius += (this.targetCam.radius - this.camState.radius) * camAlpha;
+          this.updateCameraPosition();
+        }
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    /* =====================================================================
+       MAIN APPLICATION CONTROLLER
+       ===================================================================== */
+    class ChessApp {
+      constructor() {
+        this.storage = new StorageManager();
+        this.sound = new SoundManager();
+        this.engine = new ChessEngine();
+
+        this.config = {
+          mode: 'ai',
+          difficulty: 'medium',
+          playerSide: 'w',
+          theme: 'royal_wood',
+          surface: 'wood',
+          timeControl: 'unlimited',
+          quality: 'medium',
+          volume: 0.7,
+          showHighlights: true,
+          showCoords: true
+        };
+
+        this.TIME_PRESETS = {
+          unlimited: { base: 0, inc: 0 },
+          bullet: { base: 60, inc: 0 },
+          blitz: { base: 180, inc: 2 },
+          rapid: { base: 600, inc: 5 },
+          classical: { base: 1800, inc: 0 }
+        };
+        this.clockWhite = 0;
+        this.clockBlack = 0;
+        this.clockTimer = null;
+
+        this.stats = { played: 0, wins: 0, losses: 0, draws: 0 };
+        this.selectedSq = null;
+        this.legalMovesForSelected = [];
+        this.aiThinking = false;
+        this.gameOverNotified = false;
+        this.activePuzzle = null;
+        this.puzzleStep = 0;
+        this.deferredInstallPrompt = null;
+
+        this.scene3D = new ChessScene3D(
+          document.getElementById('canvas-container'),
+          (sq) => this.handleSquareTap(sq)
+        );
+
+        this.init();
+      }
+
+      async init() {
+        await this.storage.init();
+        const savedCfg = await this.storage.get('config');
+        if (savedCfg) this.config = { ...this.config, ...savedCfg };
+        const savedStats = await this.storage.get('stats');
+        if (savedStats) this.stats = { ...this.stats, ...savedStats };
+
+        this.sound.volume = this.config.volume;
+        document.getElementById('volume-slider').value = Math.round(this.config.volume * 100);
+        document.getElementById('select-quality').value = this.config.quality;
+        document.getElementById('select-surface').value = this.config.surface || 'wood';
+        document.getElementById('toggle-coords').checked = this.config.showCoords;
+        document.getElementById('toggle-highlights').checked = this.config.showHighlights;
+
+        this.renderThemeGrid();
+        this.bindUIEvents();
+        this.initPWALifecycle();
+        this.scene3D.setQuality(this.config.quality);
+        this.scene3D.applySurfaceTexture(this.config.surface || 'wood');
+        this.scene3D.buildBoard(this.config.theme);
+        this.scene3D.syncPiecesFromEngine(this.engine, null);
+        this.refreshAllUI();
+
+        const loop = () => {
+          requestAnimationFrame(loop);
+          this.scene3D.render();
+        };
+        loop();
+      }
+
+      renderThemeGrid() {
+        const grid = document.getElementById('theme-grid');
+        grid.innerHTML = '';
+        Object.entries(THEMES).forEach(([key, t]) => {
+          const active = this.config.theme === key;
+          const btn = document.createElement('button');
+          btn.className = `rounded-xl p-2 border text-left transition ${
+            active ? 'border-[#d4af37] bg-[#d4af37]/15' : 'border-white/15 bg-white/5 hover:border-white/35'
+          }`;
+          btn.innerHTML = `
+            <div class="h-5 w-full rounded-md bg-gradient-to-r ${t.swatch} mb-1.5"></div>
+            <div class="text-[11px] font-medium truncate">${t.name}</div>
+          `;
+          btn.addEventListener('click', () => {
+            this.sound.playClick();
+            this.config.theme = key;
+            this.scene3D.buildBoard(key);
+            this.renderThemeGrid();
+            this.persistConfig();
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      async persistConfig() {
+        await this.storage.set('config', this.config);
+      }
+
+      async persistGameState() {
+        await this.storage.set('activeGame', {
+          fen: this.engine.getFEN(),
+          mode: this.config.mode,
+          difficulty: this.config.difficulty,
+          playerSide: this.config.playerSide,
+          timeControl: this.config.timeControl,
+          clockWhite: this.clockWhite,
+          clockBlack: this.clockBlack,
+          history: this.engine.history,
+          redoStack: this.engine.redoStack,
+          puzzleId: this.activePuzzle ? this.activePuzzle.id : null,
+          puzzleStep: this.puzzleStep
+        });
+      }
+
+      formatClock(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      startClockLoop() {
+        if (this.clockTimer) clearInterval(this.clockTimer);
+        const strip = document.getElementById('clock-strip');
+        if (this.config.timeControl === 'unlimited' || this.activePuzzle) {
+          strip.classList.add('hidden');
+          return;
+        }
+        strip.classList.remove('hidden');
+        this.renderClocks();
+        this.clockTimer = setInterval(() => {
+          const status = this.engine.getGameStatus();
+          if (status.over) return;
+          if (this.engine.turn === 'w') this.clockWhite = Math.max(0, this.clockWhite - 1);
+          else this.clockBlack = Math.max(0, this.clockBlack - 1);
+          this.renderClocks();
+          if (this.clockWhite === 0 || this.clockBlack === 0) {
+            clearInterval(this.clockTimer);
+            const winner = this.clockWhite === 0 ? 'b' : 'w';
+            this.handleGameOver({
+              over: true,
+              type: 'timeout',
+              winner,
+              reason: `Time expired! ${winner === 'w' ? 'White' : 'Black'} wins on time.`
+            });
+          }
+        }, 1000);
+      }
+
+      renderClocks() {
+        document.getElementById('clock-white').textContent = this.formatClock(this.clockWhite);
+        document.getElementById('clock-black').textContent = this.formatClock(this.clockBlack);
+      }
+
+      applyClockIncrement(color) {
+        const preset = this.TIME_PRESETS[this.config.timeControl];
+        if (!preset || preset.inc <= 0) return;
+        if (color === 'w') this.clockWhite += preset.inc;
+        else this.clockBlack += preset.inc;
+        this.renderClocks();
+      }
+
+      canHumanAct() {
+        const status = this.engine.getGameStatus();
+        if (status.over || this.aiThinking) return false;
+        if (this.config.mode === 'ai' && !this.activePuzzle && this.engine.turn !== this.config.playerSide) return false;
+        return true;
+      }
+
+      handleSquareTap(sq) {
+        if (!this.canHumanAct()) return;
+
+        // Try executing a move if a piece is already selected
+        const targetMove = this.legalMovesForSelected.find(m => m.to === sq);
+        if (targetMove) {
+          if (targetMove.isPromo) {
+            this.showPromotionModal((promo) => this.executeMove(targetMove.from, targetMove.to, promo));
+          } else {
+            this.executeMove(targetMove.from, targetMove.to, 'q');
+          }
+          return;
+        }
+
+        // Otherwise select a piece of the current turn
+        const p = this.engine.getPieceAt(sq);
+        if (p && p.color === this.engine.turn) {
+          this.sound.playSelect();
+          this.selectedSq = sq;
+          this.legalMovesForSelected = this.engine.getLegalMoves(sq);
+          this.scene3D.syncPiecesFromEngine(this.engine, this.selectedSq);
+          this.updateHighlights();
+        } else {
+          this.selectedSq = null;
+          this.legalMovesForSelected = [];
+          this.scene3D.syncPiecesFromEngine(this.engine, null);
+          this.updateHighlights();
+        }
+      }
+
+      executeMove(fromSq, toSq, promotion = 'q') {
+        const moveResult = this.engine.makeMove(fromSq, toSq, promotion);
+        if (!moveResult) return;
+
+        this.applyClockIncrement(moveResult.color);
+        this.selectedSq = null;
+        this.legalMovesForSelected = [];
+
+        if (moveResult.captured) this.sound.playCapture();
+        else this.sound.playMove();
+
+        const status = this.engine.getGameStatus();
+        if (status.inCheck) this.sound.playCheck();
+
+        this.scene3D.syncPiecesFromEngine(this.engine, null, moveResult);
+        this.updateHighlights();
+        this.refreshAllUI();
+        this.persistGameState();
+
+        // Puzzle check
+        if (this.activePuzzle) {
+          const expected = this.activePuzzle.solution[this.puzzleStep];
+          if (expected && `${fromSq}${toSq}` === expected) {
+            this.puzzleStep++;
+            if (this.puzzleStep >= this.activePuzzle.solution.length) {
+              this.sound.playVictory();
+              this.showDialog('Puzzle Solved!', 'Excellent tactical vision!', [
+                { label: 'Close', primary: true, onClick: () => { this.hideDialog(); this.activePuzzle = null; this.updateChallengeBanner(); } }
+              ]);
+            }
+          }
+          return;
+        }
+
+        if (status.over) {
+          this.handleGameOver(status);
+          return;
+        }
+
+        if (this.config.mode === 'ai' && this.engine.turn !== this.config.playerSide) {
+          this.triggerAIMove();
+        }
+      }
+
+      triggerAIMove() {
+        this.aiThinking = true;
+        document.getElementById('ai-badge').classList.remove('hidden');
+        this.refreshAllUI();
+
+        setTimeout(() => {
+          const best = ChessAI.chooseMove(this.engine, this.config.difficulty);
+          this.aiThinking = false;
+          document.getElementById('ai-badge').classList.add('hidden');
+          if (best) this.executeMove(best.from, best.to, 'q');
+        }, 380);
+      }
+
+      handleGameOver(status) {
+        if (this.gameOverNotified) return;
+        this.gameOverNotified = true;
+        if (this.clockTimer) clearInterval(this.clockTimer);
+
+        this.stats.played++;
+        if (status.winner === null) this.stats.draws++;
+        else if (this.config.mode === 'ai') {
+          if (status.winner === this.config.playerSide) this.stats.wins++;
+          else this.stats.losses++;
+        } else {
+          this.stats.wins++;
+        }
+        this.storage.set('stats', this.stats);
+        this.sound.playVictory();
+        this.refreshAllUI();
+
+        this.showDialog('Game Over', status.reason, [
+          { label: 'New Game', primary: true, onClick: () => { this.hideDialog(); this.startNewMatch(); } },
+          { label: 'Close', onClick: () => this.hideDialog() }
+        ]);
+      }
+
+      startNewMatch(fen = START_FEN, puzzle = null) {
+        this.activePuzzle = puzzle;
+        this.puzzleStep = 0;
+        this.gameOverNotified = false;
+        this.selectedSq = null;
+        this.legalMovesForSelected = [];
+
+        const preset = this.TIME_PRESETS[this.config.timeControl] || { base: 0, inc: 0 };
+        this.clockWhite = preset.base;
+        this.clockBlack = preset.base;
+
+        this.engine.reset(fen);
+        const flip = !puzzle && this.config.mode === 'ai' && this.config.playerSide === 'b';
+        this.scene3D.setBoardFlipped(flip);
+        this.scene3D.buildBoard(this.config.theme);
+        this.scene3D.syncPiecesFromEngine(this.engine, null);
+
+        this.startClockLoop();
+        this.updateChallengeBanner();
+        this.updateHighlights();
+        this.refreshAllUI();
+        this.persistGameState();
+
+        if (!puzzle && this.config.mode === 'ai' && this.engine.turn !== this.config.playerSide) {
+          this.triggerAIMove();
+        }
+      }
+
+      updateChallengeBanner() {
+        const banner = document.getElementById('challenge-banner');
+        if (!this.activePuzzle) {
+          banner.classList.add('hidden');
+          return;
+        }
+        banner.classList.remove('hidden');
+        document.getElementById('challenge-title').textContent = this.activePuzzle.title;
+        document.getElementById('challenge-desc').textContent = this.activePuzzle.desc;
+      }
+
+      updateHighlights() {
+        const lastMove = this.engine.history.length ? this.engine.history[this.engine.history.length - 1] : null;
+        const status = this.engine.getGameStatus();
+        let checkSq = null;
+        if (status.inCheck) {
+          const k = this.engine.findKing(this.engine.turn);
+          if (k) checkSq = ChessEngine.rcToSq(k[0], k[1]);
+        }
+        this.scene3D.updateHighlights(
+          this.selectedSq,
+          this.config.showHighlights ? this.legalMovesForSelected : [],
+          lastMove,
+          checkSq
+        );
+      }
+
+      refreshAllUI() {
+        const status = this.engine.getGameStatus();
+        const isWhiteTurn = this.engine.turn === 'w';
+        document.getElementById('turn-text').textContent = status.over
+          ? 'Game Over'
+          : (isWhiteTurn ? 'White to Move' : 'Black to Move');
+
+        const dot = document.getElementById('turn-dot');
+        dot.className = isWhiteTurn
+          ? 'w-2.5 h-2.5 rounded-full bg-[#f4efe6] shadow-[0_0_8px_#f4efe6]'
+          : 'w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]';
+
+        document.getElementById('check-badge').classList.toggle('hidden', !status.inCheck || status.over);
+
+        // History list
+        const histEl = document.getElementById('history-list');
+        document.getElementById('move-count-badge').textContent = this.engine.history.length;
+        if (this.engine.history.length === 0) {
+          histEl.innerHTML = '<div class="text-stone-400 text-center py-6 italic">No moves yet</div>';
+        } else {
+          let html = '';
+          for (let i = 0; i < this.engine.history.length; i += 2) {
+            const num = Math.floor(i / 2) + 1;
+            const w = this.engine.history[i]?.san || '';
+            const b = this.engine.history[i + 1]?.san || '';
+            html += `<div class="grid grid-cols-7 px-1.5 py-0.5 rounded bg-white/5">
+              <span class="col-span-1 text-stone-400">${num}.</span>
+              <span class="col-span-3 text-[#f4efe6]">${w}</span>
+              <span class="col-span-3 text-amber-200">${b}</span>
+            </div>`;
+          }
+          histEl.innerHTML = html;
+          histEl.scrollTop = histEl.scrollHeight;
+        }
+
+        // Captured pieces
+        const capW = [];
+        const capB = [];
+        for (const m of this.engine.history) {
+          if (m.captured) {
+            if (m.color === 'w') capW.push(PIECE_UNICODE['b' + m.captured]);
+            else capB.push(PIECE_UNICODE['w' + m.captured]);
+          }
+        }
+        document.getElementById('captured-by-white').textContent = capW.join('') || '—';
+        document.getElementById('captured-by-black').textContent = capB.join('') || '—';
+
+        // Undo / Redo / Claim Draw
+        document.getElementById('btn-undo').disabled = this.engine.history.length === 0 || this.aiThinking;
+        document.getElementById('btn-redo').disabled = this.engine.redoStack.length === 0 || this.aiThinking;
+        document.getElementById('btn-claim-draw').classList.toggle('hidden', !status.canClaimDraw || status.over);
+
+        // Stats
+        document.getElementById('stat-played').textContent = this.stats.played;
+        document.getElementById('stat-wins').textContent = this.stats.wins;
+        document.getElementById('stat-losses').textContent = this.stats.losses;
+        document.getElementById('stat-draws').textContent = this.stats.draws;
+      }
+
+      openMenu() { document.getElementById('menu-modal').classList.remove('hidden'); }
+      closeMenu() { document.getElementById('menu-modal').classList.add('hidden'); }
+
+      showPromotionModal(onPick) {
+        const modal = document.getElementById('promotion-modal');
+        modal.classList.remove('hidden');
+        modal.querySelectorAll('.promo-btn').forEach(btn => {
+          btn.onclick = () => {
+            modal.classList.add('hidden');
+            onPick(btn.dataset.promo);
+          };
+        });
+      }
+
+      showDialog(title, message, actions = []) {
+        document.getElementById('dialog-title').textContent = title;
+        document.getElementById('dialog-message').textContent = message;
+        const container = document.getElementById('dialog-actions');
+        container.innerHTML = '';
+        actions.forEach(a => {
+          const btn = document.createElement('button');
+          btn.className = a.primary ? 'gold-btn rounded-xl px-4 py-2 text-xs' : 'ghost-btn rounded-xl px-4 py-2 text-xs';
+          btn.textContent = a.label;
+          btn.addEventListener('click', a.onClick);
+          container.appendChild(btn);
+        });
+        document.getElementById('dialog-modal').classList.remove('hidden');
+      }
+
+      hideDialog() { document.getElementById('dialog-modal').classList.add('hidden'); }
+
+      initPWALifecycle() {
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          this.deferredInstallPrompt = e;
+        });
+
+        window.addEventListener('appinstalled', () => {
+          this.deferredInstallPrompt = null;
+          this.showDialog('PWA Installed', 'ROYAL CHESS 3D is now installed as a standalone app.', [
+            { label: 'OK', primary: true, onClick: () => this.hideDialog() }
+          ]);
+        });
+
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+          });
+        }
+      }
+
+      async triggerPWAInstall() {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        if (isStandalone) {
+          this.showDialog('Already Installed', 'You are already running ROYAL CHESS 3D in standalone PWA mode.', [
+            { label: 'OK', primary: true, onClick: () => this.hideDialog() }
+          ]);
+          return;
+        }
+
+        if (this.deferredInstallPrompt) {
+          this.deferredInstallPrompt.prompt();
+          await this.deferredInstallPrompt.userChoice.catch(() => {});
+          this.deferredInstallPrompt = null;
+          return;
+        }
+
+        this.showDialog(
+          'Install as PWA',
+          'Host royal-chess-3d.html, manifest.json, and sw.js together on HTTPS or localhost, then open in Chrome/Edge and choose "Install app" (not a shortcut) from the browser menu.',
+          [{ label: 'OK', primary: true, onClick: () => this.hideDialog() }]
+        );
+      }
+
+      bindUIEvents() {
+        document.getElementById('btn-open-menu').addEventListener('click', () => { this.sound.playClick(); this.openMenu(); });
+        document.getElementById('btn-close-menu').addEventListener('click', () => { this.sound.playClick(); this.closeMenu(); });
+        document.getElementById('btn-install-pwa').addEventListener('click', () => {
+          this.sound.playClick();
+          this.triggerPWAInstall();
+        });
+
+        document.getElementById('volume-slider').addEventListener('input', (e) => {
+          this.config.volume = parseInt(e.target.value, 10) / 100;
+          this.sound.volume = this.config.volume;
+          this.persistConfig();
+        });
+
+        document.getElementById('toggle-coords').addEventListener('change', (e) => {
+          this.config.showCoords = e.target.checked;
+          this.persistConfig();
+        });
+
+        document.getElementById('toggle-highlights').addEventListener('change', (e) => {
+          this.config.showHighlights = e.target.checked;
+          this.updateHighlights();
+          this.persistConfig();
+        });
+
+        // Mode / Diff / Side / Time selectors
+        document.querySelectorAll('.mode-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.sound.playClick();
+            this.config.mode = btn.dataset.mode;
+            document.querySelectorAll('.mode-option').forEach(el => {
+              el.className = el.dataset.mode === this.config.mode
+                ? 'mode-option rounded-xl py-2.5 px-2 border border-[#d4af37] bg-[#d4af37]/15 text-xs font-semibold text-[#f3d26b]'
+                : 'mode-option rounded-xl py-2.5 px-2 border border-white/15 bg-white/5 text-xs font-medium';
+            });
+            this.persistConfig();
+          });
+        });
+
+        document.querySelectorAll('.diff-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.sound.playClick();
+            this.config.difficulty = btn.dataset.diff;
+            document.querySelectorAll('.diff-option').forEach(el => {
+              el.className = el.dataset.diff === this.config.difficulty
+                ? 'diff-option rounded-xl py-2 border border-[#d4af37] bg-[#d4af37]/15 text-xs font-semibold text-[#f3d26b]'
+                : 'diff-option rounded-xl py-2 border border-white/15 bg-white/5 text-xs font-medium';
+            });
+            this.persistConfig();
+          });
+        });
+
+        document.querySelectorAll('.side-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.sound.playClick();
+            this.config.playerSide = btn.dataset.side;
+            document.querySelectorAll('.side-option').forEach(el => {
+              el.className = el.dataset.side === this.config.playerSide
+                ? 'side-option rounded-xl py-2 border border-[#d4af37] bg-[#d4af37]/15 text-xs font-semibold text-[#f3d26b]'
+                : 'side-option rounded-xl py-2 border border-white/15 bg-white/5 text-xs font-medium';
+            });
+            this.persistConfig();
+          });
+        });
+
+        document.querySelectorAll('.time-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.sound.playClick();
+            this.config.timeControl = btn.dataset.time;
+            document.querySelectorAll('.time-option').forEach(el => {
+              el.className = el.dataset.time === this.config.timeControl
+                ? 'time-option rounded-xl py-2 px-2 border border-[#d4af37] bg-[#d4af37]/15 text-[11px] font-semibold text-[#f3d26b]'
+                : 'time-option rounded-xl py-2 px-2 border border-white/15 bg-white/5 text-[11px] font-medium';
+            });
+            this.persistConfig();
+          });
+        });
+
+        document.getElementById('select-quality').addEventListener('change', (e) => {
+          this.config.quality = e.target.value;
+          this.scene3D.setQuality(this.config.quality);
+          this.persistConfig();
+        });
+
+        document.getElementById('select-surface').addEventListener('change', (e) => {
+          this.sound.playClick();
+          this.config.surface = e.target.value;
+          this.scene3D.applySurfaceTexture(this.config.surface);
+          this.persistConfig();
+        });
+
+        document.getElementById('btn-new-game-quick').addEventListener('click', () => {
+          this.showDialog('New Game', 'Start a fresh match? Current progress will be reset.', [
+            { label: 'Cancel', onClick: () => this.hideDialog() },
+            { label: 'Start', primary: true, onClick: () => { this.hideDialog(); this.startNewMatch(); } }
+          ]);
+        });
+
+        document.getElementById('btn-continue-game').addEventListener('click', async () => {
+          this.sound.playClick();
+          const saved = await this.storage.get('activeGame');
+          this.closeMenu();
+          if (saved && saved.fen) {
+            this.config.mode = saved.mode || this.config.mode;
+            this.config.difficulty = saved.difficulty || this.config.difficulty;
+            this.config.playerSide = saved.playerSide || this.config.playerSide;
+            this.config.timeControl = saved.timeControl || 'unlimited';
+            this.clockWhite = saved.clockWhite || 0;
+            this.clockBlack = saved.clockBlack || 0;
+            this.activePuzzle = saved.puzzleId ? PUZZLES.find(p => p.id === saved.puzzleId) || null : null;
+            this.puzzleStep = saved.puzzleStep || 0;
+            this.gameOverNotified = false;
+            this.engine.reset(saved.fen);
+            if (Array.isArray(saved.history)) this.engine.history = saved.history;
+            if (Array.isArray(saved.redoStack)) this.engine.redoStack = saved.redoStack;
+            const flip = this.config.mode === 'ai' && this.config.playerSide === 'b';
+            this.scene3D.setBoardFlipped(flip);
+            this.scene3D.buildBoard(this.config.theme);
+            this.scene3D.syncPiecesFromEngine(this.engine, null);
+            this.startClockLoop();
+            this.updateChallengeBanner();
+            this.updateHighlights();
+            this.refreshAllUI();
+          }
+        });
+
+        // Undo / Redo (full turn undo vs AI)
+        document.getElementById('btn-undo').addEventListener('click', () => {
+          if (this.aiThinking || this.engine.history.length === 0) return;
+          this.sound.playClick();
+          this.engine.undoMove();
+          if (this.config.mode === 'ai' && !this.activePuzzle && this.engine.turn !== this.config.playerSide && this.engine.history.length > 0) {
+            this.engine.undoMove();
+          }
+          this.gameOverNotified = false;
+          this.selectedSq = null;
+          this.legalMovesForSelected = [];
+          this.scene3D.syncPiecesFromEngine(this.engine, null);
+          this.updateHighlights();
+          this.refreshAllUI();
+          this.persistGameState();
+        });
+
+        document.getElementById('btn-redo').addEventListener('click', () => {
+          if (this.aiThinking || this.engine.redoStack.length === 0) return;
+          this.sound.playClick();
+          this.engine.redoMove();
+          this.selectedSq = null;
+          this.legalMovesForSelected = [];
+          this.scene3D.syncPiecesFromEngine(this.engine, null);
+          this.updateHighlights();
+          this.refreshAllUI();
+          this.persistGameState();
+        });
+
+        // Hint button
+        document.getElementById('btn-hint').addEventListener('click', () => {
+          if (!this.canHumanAct()) return;
+          const suggestion = ChessAI.chooseMove(this.engine, 'hard');
+          if (!suggestion) return;
+          this.sound.playSelect();
+          this.selectedSq = suggestion.from;
+          this.legalMovesForSelected = [suggestion];
+          this.scene3D.syncPiecesFromEngine(this.engine, suggestion.from);
+          this.updateHighlights();
+          this.showDialog(
+            'Engine Hint',
+            `Suggested move: ${PIECE_NAMES[suggestion.piece]} from ${suggestion.from.toUpperCase()} to ${suggestion.to.toUpperCase()}.`,
+            [{ label: 'Got it', primary: true, onClick: () => this.hideDialog() }]
+          );
+        });
+
+        // Camera buttons
+        document.getElementById('btn-cam-white').addEventListener('click', () => this.scene3D.setCameraPreset('white'));
+        document.getElementById('btn-cam-black').addEventListener('click', () => this.scene3D.setCameraPreset('black'));
+        document.getElementById('btn-cam-top').addEventListener('click', () => this.scene3D.setCameraPreset('top'));
+        document.getElementById('btn-cam-reset').addEventListener('click', () => this.scene3D.setCameraPreset(this.config.playerSide === 'b' ? 'black' : 'white'));
+        document.getElementById('btn-cam-lock').addEventListener('click', () => {
+          this.scene3D.cameraLocked = !this.scene3D.cameraLocked;
+          document.getElementById('cam-lock-icon').textContent = this.scene3D.cameraLocked ? '🔒' : '🔓';
+        });
+
+        document.getElementById('btn-flip-board').addEventListener('click', () => {
+          this.scene3D.setBoardFlipped(!this.scene3D.flipped);
+        });
+
+        document.getElementById('btn-offer-draw').addEventListener('click', () => {
+          this.showDialog('Offer Draw', 'Agree to end this match as a draw?', [
+            { label: 'Cancel', onClick: () => this.hideDialog() },
+            { label: 'Accept Draw', primary: true, onClick: () => {
+              this.hideDialog();
+              this.handleGameOver({ over: true, type: 'draw', winner: null, reason: 'Draw by mutual agreement.' });
+            }}
+          ]);
+        });
+
+        document.getElementById('btn-claim-draw').addEventListener('click', () => {
+          const st = this.engine.getGameStatus();
+          if (st.canClaimDraw && !st.over) {
+            this.handleGameOver({ over: true, type: 'draw', winner: null, reason: 'Draw claimed (Threefold Repetition / 50-Move Rule).' });
+          }
+        });
+
+        document.getElementById('btn-resign').addEventListener('click', () => {
+          this.showDialog('Resign Match', 'Are you sure you want to resign?', [
+            { label: 'Cancel', onClick: () => this.hideDialog() },
+            { label: 'Resign', primary: true, onClick: () => {
+              this.hideDialog();
+              const winner = this.engine.turn === 'w' ? 'b' : 'w';
+              this.handleGameOver({ over: true, type: 'resign', winner, reason: `${winner === 'w' ? 'White' : 'Black'} wins by resignation.` });
+            }}
+          ]);
+        });
+
+        // Puzzle modal
+        document.getElementById('btn-open-puzzle').addEventListener('click', () => {
+          this.closeMenu();
+          const list = document.getElementById('puzzle-list');
+          list.innerHTML = '';
+          PUZZLES.forEach(p => {
+            const btn = document.createElement('button');
+            btn.className = 'w-full text-left ghost-btn rounded-xl p-3 space-y-0.5';
+            btn.innerHTML = `<div class="text-xs font-bold text-[#f3d26b]">${p.title}</div><div class="text-[11px] text-stone-300">${p.desc}</div>`;
+            btn.addEventListener('click', () => {
+              document.getElementById('puzzle-modal').classList.add('hidden');
+              this.startNewMatch(p.fen, p);
+            });
+            list.appendChild(btn);
+          });
+          document.getElementById('puzzle-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-puzzle').addEventListener('click', () => {
+          document.getElementById('puzzle-modal').classList.add('hidden');
+        });
+
+        // FEN / PGN Export & Import
+        document.getElementById('btn-copy-fen').addEventListener('click', () => {
+          const input = document.getElementById('fen-pgn-input');
+          input.value = this.engine.getFEN();
+          input.select();
+          document.execCommand('copy');
+          this.sound.playClick();
+        });
+        document.getElementById('btn-export-pgn').addEventListener('click', () => {
+          const input = document.getElementById('fen-pgn-input');
+          input.value = this.engine.exportPGN() || 'No moves played yet.';
+          input.select();
+          document.execCommand('copy');
+          this.sound.playClick();
+        });
+        document.getElementById('btn-load-fen').addEventListener('click', () => {
+          const fen = document.getElementById('fen-pgn-input').value.trim();
+          if (!fen || fen.split(/\s+/).length < 2) {
+            this.showDialog('Invalid FEN', 'Please paste a valid FEN string before loading.', [
+              { label: 'OK', primary: true, onClick: () => this.hideDialog() }
+            ]);
+            return;
+          }
+          try {
+            this.closeMenu();
+            this.startNewMatch(fen, null);
+          } catch {
+            this.showDialog('Invalid FEN', 'Could not parse the provided FEN string.', [
+              { label: 'OK', primary: true, onClick: () => this.hideDialog() }
+            ]);
+          }
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.royalChessApp = new ChessApp();
+    });
+  </script>
+</body>
+</html>
