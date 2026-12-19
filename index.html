@@ -395,9 +395,6 @@
   </div>
 
   <script>
-    /* =====================================================================
-       CONSTANTS & THEMES
-       ===================================================================== */
     const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     const PIECE_UNICODE = {
@@ -513,9 +510,6 @@
       }
     ];
 
-    /* =====================================================================
-       STORAGE MANAGER (IndexedDB with localStorage fallback)
-       ===================================================================== */
     class StorageManager {
       constructor() {
         this.dbName = 'RoyalChess3D_DB';
@@ -584,9 +578,6 @@
       }
     }
 
-    /* =====================================================================
-       SOUND MANAGER (Web Audio API synthesis, zero external audio URLs)
-       ===================================================================== */
     class SoundManager {
       constructor() {
         this.ctx = null;
@@ -639,9 +630,6 @@
       }
     }
 
-    /* =====================================================================
-       CHESS ENGINE (Full FIDE Rules + Undo/Redo Snapshots + FEN/PGN)
-       ===================================================================== */
     class ChessEngine {
       constructor() {
         this.reset(START_FEN);
@@ -763,7 +751,6 @@
       }
 
       isSquareAttacked(r, c, byColor) {
-        // Pawn attacks
         const pawnRow = byColor === 'w' ? r + 1 : r - 1;
         if (pawnRow >= 0 && pawnRow < 8) {
           for (const dc of [-1, 1]) {
@@ -774,7 +761,6 @@
             }
           }
         }
-        // Knight attacks
         const knightDeltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
         for (const [dr, dc] of knightDeltas) {
           const nr = r + dr, nc = c + dc;
@@ -783,7 +769,6 @@
             if (p && p.color === byColor && p.type === 'n') return true;
           }
         }
-        // King attacks
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             if (!dr && !dc) continue;
@@ -794,7 +779,6 @@
             }
           }
         }
-        // Orthogonal (Rook / Queen)
         const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
         for (const [dr, dc] of ortho) {
           let nr = r + dr, nc = c + dc;
@@ -807,7 +791,6 @@
             nr += dr; nc += dc;
           }
         }
-        // Diagonal (Bishop / Queen)
         const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
         for (const [dr, dc] of diag) {
           let nr = r + dr, nc = c + dc;
@@ -845,18 +828,15 @@
               const startRow = color === 'w' ? 6 : 1;
               const promoRow = color === 'w' ? 0 : 7;
 
-              // Forward 1
               const r1 = r + dir;
               if (r1 >= 0 && r1 < 8 && !this.board[r1][c]) {
                 const to = ChessEngine.rcToSq(r1, c);
                 moves.push({ from, to, piece: 'p', color, isPromo: r1 === promoRow });
-                // Forward 2
                 const r2 = r + dir * 2;
                 if (r === startRow && !this.board[r2][c]) {
                   moves.push({ from, to: ChessEngine.rcToSq(r2, c), piece: 'p', color, doublePush: true });
                 }
               }
-              // Captures & En Passant
               for (const dc of [-1, 1]) {
                 const nc = c + dc;
                 if (r1 >= 0 && r1 < 8 && nc >= 0 && nc < 8) {
@@ -912,17 +892,14 @@
                   }
                 }
               }
-              // Castling
               if (!this.isInCheck(color)) {
                 const row = color === 'w' ? 7 : 0;
                 if (r === row && c === 4) {
-                  // Kingside
                   if ((color === 'w' ? this.castling.K : this.castling.k) &&
                       !this.board[row][5] && !this.board[row][6] &&
                       !this.isSquareAttacked(row, 5, enemy) && !this.isSquareAttacked(row, 6, enemy)) {
                     moves.push({ from, to: ChessEngine.rcToSq(row, 6), piece: 'k', color, castle: 'K' });
                   }
-                  // Queenside
                   if ((color === 'w' ? this.castling.Q : this.castling.q) &&
                       !this.board[row][1] && !this.board[row][2] && !this.board[row][3] &&
                       !this.isSquareAttacked(row, 3, enemy) && !this.isSquareAttacked(row, 2, enemy)) {
@@ -955,16 +932,13 @@
         const [tr, tc] = ChessEngine.sqToRC(move.to);
         const moving = this.board[fr][fc];
 
-        // Clear source
         this.board[fr][fc] = null;
 
-        // En passant capture
         if (move.isEnPassant) {
           const capRow = moving.color === 'w' ? tr + 1 : tr - 1;
           this.board[capRow][tc] = null;
         }
 
-        // Castling rook move
         if (move.castle === 'K') {
           this.board[tr][5] = this.board[tr][7];
           this.board[tr][7] = null;
@@ -973,13 +947,11 @@
           this.board[tr][0] = null;
         }
 
-        // Place moving piece (with promotion if applicable)
         this.board[tr][tc] = {
           color: moving.color,
           type: move.isPromo ? (promotion || 'q') : moving.type
         };
 
-        // Update castling rights
         if (moving.type === 'k') {
           if (moving.color === 'w') { this.castling.K = false; this.castling.Q = false; }
           else { this.castling.k = false; this.castling.q = false; }
@@ -989,7 +961,6 @@
         if (move.from === 'h8' || move.to === 'h8') this.castling.k = false;
         if (move.from === 'a8' || move.to === 'a8') this.castling.q = false;
 
-        // En passant target
         if (move.doublePush) {
           const epRow = moving.color === 'w' ? fr - 1 : fr + 1;
           this.enPassant = ChessEngine.rcToSq(epRow, fc);
@@ -997,7 +968,6 @@
           this.enPassant = null;
         }
 
-        // Halfmove / fullmove clocks
         if (moving.type === 'p' || move.captured) this.halfmoveClock = 0;
         else this.halfmoveClock++;
 
@@ -1042,7 +1012,7 @@
         };
 
         this.history.push(entry);
-        this.redoStack = []; // clear redo branch on new move
+        this.redoStack = [];
         return entry;
       }
 
@@ -1111,7 +1081,6 @@
         if (this.isInsufficientMaterial()) {
           return { over: true, type: 'draw', winner: null, reason: 'Draw by Insufficient Material (Dead Position).' };
         }
-        // FIDE Automatic Draws
         if (this.isFivefoldRepetition()) {
           return { over: true, type: 'draw', winner: null, reason: 'Automatic Draw by Fivefold Repetition.' };
         }
@@ -1119,7 +1088,6 @@
           return { over: true, type: 'draw', winner: null, reason: 'Automatic Draw by 75-Move Rule.' };
         }
 
-        // Claimable Draws (NOT automatic)
         const canClaimDraw = this.halfmoveClock >= 100 || this.isThreefoldRepetition();
         return { over: false, inCheck, canClaimDraw };
       }
@@ -1136,9 +1104,6 @@
       }
     }
 
-    /* =====================================================================
-       CHESS AI (Alpha-Beta Minimax with 3 Distinct Difficulty Tiers)
-       ===================================================================== */
     class ChessAI {
       static evaluate(engine) {
         let score = 0;
@@ -1147,7 +1112,6 @@
             const p = engine.board[r][c];
             if (!p) continue;
             let val = PIECE_VALUES[p.type] || 0;
-            // Center control bonus
             const distCenter = Math.abs(3.5 - r) + Math.abs(3.5 - c);
             if (p.type !== 'k') val += Math.round((7 - distCenter) * 4);
             score += p.color === 'w' ? val : -val;
@@ -1168,7 +1132,6 @@
           return ChessAI.evaluate(engine);
         }
 
-        // Sort captures first for better pruning
         legal.sort((a, b) => (b.captured ? PIECE_VALUES[b.captured] : 0) - (a.captured ? PIECE_VALUES[a.captured] : 0));
 
         if (maximizing) {
@@ -1220,9 +1183,6 @@
       }
     }
 
-    /* =====================================================================
-       3D SCENE MANAGER (Three.js Staunton Procedural Pieces + 7 Themes)
-       ===================================================================== */
     class ChessScene3D {
       constructor(container, onSquareTap) {
         this.container = container;
@@ -1232,6 +1192,9 @@
 
         this.camState = { theta: 0, phi: 0.72, radius: 11.2 };
         this.targetCam = { theta: 0, phi: 0.72, radius: 11.2, smooth: false };
+        this.isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+        this.autoRotateMobile = this.isMobileDevice;
+        this.lastUserCamInput = 0;
 
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x100c08);
@@ -1286,7 +1249,6 @@
             }
           }
         } else {
-          // Warm classical wood plank texture
           ctx.fillStyle = '#3b2414';
           ctx.fillRect(0, 0, 512, 512);
           const planks = 8;
@@ -1302,7 +1264,6 @@
             ctx.lineTo(512, y + plankH - 1);
             ctx.stroke();
 
-            // Subtle wood grain lines
             ctx.strokeStyle = 'rgba(225, 178, 115, 0.08)';
             ctx.lineWidth = 1.5;
             for (let g = 0; g < 5; g++) {
@@ -1337,7 +1298,6 @@
       }
 
       setupBackdrop() {
-        // Soft classical room/sky gradient dome + fog
         this.scene.fog = new THREE.FogExp2(0x231d17, 0.02);
         const domeGeo = new THREE.SphereGeometry(44, 32, 24);
         const domeMat = new THREE.ShaderMaterial({
@@ -1373,7 +1333,6 @@
         this.backdropDome = new THREE.Mesh(domeGeo, domeMat);
         this.scene.add(this.backdropDome);
 
-        // Selectable floor / wood surface plane
         const floorGeo = new THREE.CircleGeometry(28, 64);
         const floorMat = new THREE.MeshStandardMaterial({
           map: this.createProceduralSurfaceTexture('wood'),
@@ -1477,7 +1436,6 @@
         }
         this.squareMeshes.clear();
 
-        // Stepped classical plinth & beveled frame for richer 3D depth
         const plinthGeo = new THREE.BoxGeometry(9.35, 0.22, 9.35);
         const plinthMat = new THREE.MeshStandardMaterial({
           color: theme.trimColor,
@@ -1500,7 +1458,6 @@
         frame.receiveShadow = true;
         this.boardGroup.add(frame);
 
-        // Metallic trim border
         const trimGeo = new THREE.BoxGeometry(8.22, 0.09, 8.22);
         const trimMat = new THREE.MeshStandardMaterial({
           color: theme.trimColor,
@@ -1511,7 +1468,6 @@
         trim.position.y = -0.015;
         this.boardGroup.add(trim);
 
-        // 64 Squares
         const sqGeo = new THREE.BoxGeometry(1, 0.08, 1);
         const lightMat = new THREE.MeshStandardMaterial({
           color: theme.lightSquare,
@@ -1547,7 +1503,6 @@
           metalness: isSelected ? 0.45 : (isWhite ? 0.08 : 0.28)
         });
 
-        // Classic Staunton green baize / felt bottom pad
         const feltMat = new THREE.MeshStandardMaterial({
           color: 0x1f5c2e,
           roughness: 0.9,
@@ -1579,7 +1534,6 @@
           group.add(ring);
         };
 
-        // Staunton 3D silhouette modeled closely after classical turned wood/ebony/ivory sets
         if (type === 'p') {
           addLathe([
             [0, 0], [0.35, 0], [0.35, 0.05], [0.30, 0.11], [0.22, 0.17],
@@ -1606,24 +1560,22 @@
             group.add(merlon);
           }
         } else if (type === 'n') {
-          // Stepped Staunton pedestal
           addLathe([
             [0, 0], [0.38, 0], [0.38, 0.06], [0.33, 0.12], [0.24, 0.20],
             [0.18, 0.34], [0.22, 0.40], [0.12, 0.43], [0, 0.43]
           ]);
           addRing(0.205, 0.022, 0.415);
 
-          // Sweeping arched horse head & neck profile via ExtrudeGeometry
           const horseShape = new THREE.Shape();
           horseShape.moveTo(-0.18, 0.0);
-          horseShape.bezierCurveTo(-0.22, 0.22, -0.17, 0.48, -0.05, 0.66); // arched back/mane curve
-          horseShape.lineTo(-0.08, 0.76); // ear tip
-          horseShape.lineTo(0.01, 0.69);  // between ears
-          horseShape.lineTo(0.05, 0.76);  // front ear
-          horseShape.lineTo(0.10, 0.64);  // forehead
-          horseShape.bezierCurveTo(0.24, 0.58, 0.31, 0.48, 0.29, 0.39); // muzzle bridge
-          horseShape.bezierCurveTo(0.27, 0.33, 0.19, 0.33, 0.15, 0.38); // nostril/lip
-          horseShape.bezierCurveTo(0.12, 0.30, 0.15, 0.16, 0.19, 0.0);  // jaw & throat
+          horseShape.bezierCurveTo(-0.22, 0.22, -0.17, 0.48, -0.05, 0.66);
+          horseShape.lineTo(-0.08, 0.76);
+          horseShape.lineTo(0.01, 0.69);
+          horseShape.lineTo(0.05, 0.76);
+          horseShape.lineTo(0.10, 0.64);
+          horseShape.bezierCurveTo(0.24, 0.58, 0.31, 0.48, 0.29, 0.39);
+          horseShape.bezierCurveTo(0.27, 0.33, 0.19, 0.33, 0.15, 0.38);
+          horseShape.bezierCurveTo(0.12, 0.30, 0.15, 0.16, 0.19, 0.0);
           horseShape.closePath();
 
           const horseGeo = new THREE.ExtrudeGeometry(horseShape, {
@@ -1642,7 +1594,6 @@
           horseMesh.receiveShadow = true;
           group.add(horseMesh);
 
-          // Sculpted mane ridge along back of neck
           for (let i = 0; i < 6; i++) {
             const t = i / 5;
             const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.06), mat);
@@ -1657,7 +1608,6 @@
             [0.14, 0.65], [0.23, 0.73], [0.22, 0.94], [0.13, 1.10], [0.04, 1.18], [0, 1.20]
           ]);
           addRing(0.20, 0.024, 0.72);
-          // Mitre cleft notch accent
           const cleft = new THREE.Mesh(
             new THREE.BoxGeometry(0.12, 0.18, 0.05),
             new THREE.MeshStandardMaterial({ color: isWhite ? 0x9c8b70 : 0x0c0b0e, roughness: 0.6 })
@@ -1803,6 +1753,7 @@
         el.addEventListener('pointerdown', (e) => {
           isDragging = true;
           moved = false;
+          this.lastUserCamInput = performance.now();
           startX = e.clientX;
           startY = e.clientY;
         });
@@ -1812,6 +1763,7 @@
           const dx = e.clientX - startX;
           const dy = e.clientY - startY;
           if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+          this.lastUserCamInput = performance.now();
           this.targetCam.smooth = false;
           this.camState.theta -= dx * 0.008;
           this.camState.phi = Math.max(0.08, Math.min(1.42, this.camState.phi - dy * 0.007));
@@ -1830,10 +1782,23 @@
         el.addEventListener('wheel', (e) => {
           if (this.cameraLocked) return;
           e.preventDefault();
+          this.lastUserCamInput = performance.now();
           this.camState.radius = Math.max(6, Math.min(18, this.camState.radius + e.deltaY * 0.01));
           this.targetCam.radius = this.camState.radius;
           this.updateCameraPosition();
         }, { passive: false });
+
+        if (this.isMobileDevice && typeof window.DeviceOrientationEvent !== 'undefined') {
+          window.addEventListener('deviceorientation', (e) => {
+            if (!this.autoRotateMobile || this.cameraLocked || isDragging) return;
+            if (performance.now() - this.lastUserCamInput < 1200) return;
+            if (typeof e.gamma === 'number') {
+              const tiltTheta = THREE.MathUtils.degToRad(Math.max(-35, Math.min(35, e.gamma)) * 0.5);
+              this.targetCam.theta = (this.flipped ? Math.PI : 0) + tiltTheta;
+              this.targetCam.smooth = true;
+            }
+          }, { passive: true });
+        }
       }
 
       pickSquare(clientX, clientY) {
@@ -1864,7 +1829,6 @@
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
         this.lastFrameTime = now;
 
-        // Smooth time-based piece glide & arc animation (quintic ease-in-out + sine arc)
         for (let i = this.activeAnimations.length - 1; i >= 0; i--) {
           const anim = this.activeAnimations[i];
           anim.elapsed += dt;
@@ -1890,14 +1854,14 @@
           this.camState.phi += (this.targetCam.phi - this.camState.phi) * camAlpha;
           this.camState.radius += (this.targetCam.radius - this.camState.radius) * camAlpha;
           this.updateCameraPosition();
+        } else if (this.autoRotateMobile && !this.cameraLocked && (now - this.lastUserCamInput > 1500)) {
+          this.camState.theta += dt * 0.22;
+          this.updateCameraPosition();
         }
         this.renderer.render(this.scene, this.camera);
       }
     }
 
-    /* =====================================================================
-       MAIN APPLICATION CONTROLLER
-       ===================================================================== */
     class ChessApp {
       constructor() {
         this.storage = new StorageManager();
@@ -2075,7 +2039,6 @@
       handleSquareTap(sq) {
         if (!this.canHumanAct()) return;
 
-        // Try executing a move if a piece is already selected
         const targetMove = this.legalMovesForSelected.find(m => m.to === sq);
         if (targetMove) {
           if (targetMove.isPromo) {
@@ -2086,7 +2049,6 @@
           return;
         }
 
-        // Otherwise select a piece of the current turn
         const p = this.engine.getPieceAt(sq);
         if (p && p.color === this.engine.turn) {
           this.sound.playSelect();
@@ -2121,7 +2083,6 @@
         this.refreshAllUI();
         this.persistGameState();
 
-        // Puzzle check
         if (this.activePuzzle) {
           const expected = this.activePuzzle.solution[this.puzzleStep];
           if (expected && `${fromSq}${toSq}` === expected) {
@@ -2251,7 +2212,6 @@
 
         document.getElementById('check-badge').classList.toggle('hidden', !status.inCheck || status.over);
 
-        // History list
         const histEl = document.getElementById('history-list');
         document.getElementById('move-count-badge').textContent = this.engine.history.length;
         if (this.engine.history.length === 0) {
@@ -2272,7 +2232,6 @@
           histEl.scrollTop = histEl.scrollHeight;
         }
 
-        // Captured pieces
         const capW = [];
         const capB = [];
         for (const m of this.engine.history) {
@@ -2284,12 +2243,10 @@
         document.getElementById('captured-by-white').textContent = capW.join('') || '—';
         document.getElementById('captured-by-black').textContent = capB.join('') || '—';
 
-        // Undo / Redo / Claim Draw
         document.getElementById('btn-undo').disabled = this.engine.history.length === 0 || this.aiThinking;
         document.getElementById('btn-redo').disabled = this.engine.redoStack.length === 0 || this.aiThinking;
         document.getElementById('btn-claim-draw').classList.toggle('hidden', !status.canClaimDraw || status.over);
 
-        // Stats
         document.getElementById('stat-played').textContent = this.stats.played;
         document.getElementById('stat-wins').textContent = this.stats.wins;
         document.getElementById('stat-losses').textContent = this.stats.losses;
@@ -2365,7 +2322,7 @@
 
         this.showDialog(
           'Install as PWA',
-          'Host royal-chess-3d.html, manifest.json, and sw.js together on HTTPS or localhost, then open in Chrome/Edge and choose "Install app" (not a shortcut) from the browser menu.',
+          'Host index.html, manifest.json, and sw.js together on HTTPS or localhost, then open in Chrome/Edge and choose "Install app" (not a shortcut) from the browser menu.',
           [{ label: 'OK', primary: true, onClick: () => this.hideDialog() }]
         );
       }
@@ -2395,7 +2352,6 @@
           this.persistConfig();
         });
 
-        // Mode / Diff / Side / Time selectors
         document.querySelectorAll('.mode-option').forEach(btn => {
           btn.addEventListener('click', () => {
             this.sound.playClick();
@@ -2461,6 +2417,12 @@
           this.persistConfig();
         });
 
+        document.getElementById('btn-start-new-match').addEventListener('click', () => {
+          this.sound.playClick();
+          this.closeMenu();
+          this.startNewMatch();
+        });
+
         document.getElementById('btn-new-game-quick').addEventListener('click', () => {
           this.showDialog('New Game', 'Start a fresh match? Current progress will be reset.', [
             { label: 'Cancel', onClick: () => this.hideDialog() },
@@ -2496,7 +2458,6 @@
           }
         });
 
-        // Undo / Redo (full turn undo vs AI)
         document.getElementById('btn-undo').addEventListener('click', () => {
           if (this.aiThinking || this.engine.history.length === 0) return;
           this.sound.playClick();
@@ -2525,7 +2486,6 @@
           this.persistGameState();
         });
 
-        // Hint button
         document.getElementById('btn-hint').addEventListener('click', () => {
           if (!this.canHumanAct()) return;
           const suggestion = ChessAI.chooseMove(this.engine, 'hard');
@@ -2542,17 +2502,29 @@
           );
         });
 
-        // Camera buttons
-        document.getElementById('btn-cam-white').addEventListener('click', () => this.scene3D.setCameraPreset('white'));
-        document.getElementById('btn-cam-black').addEventListener('click', () => this.scene3D.setCameraPreset('black'));
-        document.getElementById('btn-cam-top').addEventListener('click', () => this.scene3D.setCameraPreset('top'));
-        document.getElementById('btn-cam-reset').addEventListener('click', () => this.scene3D.setCameraPreset(this.config.playerSide === 'b' ? 'black' : 'white'));
+        document.getElementById('btn-cam-white').addEventListener('click', () => {
+          this.scene3D.lastUserCamInput = performance.now();
+          this.scene3D.setCameraPreset('white');
+        });
+        document.getElementById('btn-cam-black').addEventListener('click', () => {
+          this.scene3D.lastUserCamInput = performance.now();
+          this.scene3D.setCameraPreset('black');
+        });
+        document.getElementById('btn-cam-top').addEventListener('click', () => {
+          this.scene3D.lastUserCamInput = performance.now();
+          this.scene3D.setCameraPreset('top');
+        });
+        document.getElementById('btn-cam-reset').addEventListener('click', () => {
+          this.scene3D.lastUserCamInput = performance.now();
+          this.scene3D.setCameraPreset(this.config.playerSide === 'b' ? 'black' : 'white');
+        });
         document.getElementById('btn-cam-lock').addEventListener('click', () => {
           this.scene3D.cameraLocked = !this.scene3D.cameraLocked;
           document.getElementById('cam-lock-icon').textContent = this.scene3D.cameraLocked ? '🔒' : '🔓';
         });
 
         document.getElementById('btn-flip-board').addEventListener('click', () => {
+          this.scene3D.lastUserCamInput = performance.now();
           this.scene3D.setBoardFlipped(!this.scene3D.flipped);
         });
 
@@ -2584,7 +2556,6 @@
           ]);
         });
 
-        // Puzzle modal
         document.getElementById('btn-open-puzzle').addEventListener('click', () => {
           this.closeMenu();
           const list = document.getElementById('puzzle-list');
@@ -2605,7 +2576,6 @@
           document.getElementById('puzzle-modal').classList.add('hidden');
         });
 
-        // FEN / PGN Export & Import
         document.getElementById('btn-copy-fen').addEventListener('click', () => {
           const input = document.getElementById('fen-pgn-input');
           input.value = this.engine.getFEN();
